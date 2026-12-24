@@ -22,16 +22,26 @@
           :category-name="getCategoryName(article.categoryId)"
         />
       </div>
-      <div v-else class="empty-tip">
-        还没有收藏的文章，<router-link to="/">去首页逛逛</router-link>
+      <div v-else class="empty-state">
+        <div class="empty-state-icon">⭐</div>
+        <div class="empty-state-title">还没有收藏的文章</div>
+        <p class="empty-state-text">在文章页点「收藏」，喜欢的文章就会出现在这里。</p>
+        <div class="empty-state-actions">
+          <router-link to="/" class="btn-primary">去首页逛逛</router-link>
+        </div>
       </div>
     </template>
     <template v-else>
       <div v-if="videos.length" class="video-grid">
         <VideoCard v-for="video in videos" :key="video.id" :video="video" />
       </div>
-      <div v-else class="empty-tip">
-        还没有收藏的视频，<router-link to="/videos">去视频页逛逛</router-link>
+      <div v-else class="empty-state">
+        <div class="empty-state-icon">🎬</div>
+        <div class="empty-state-title">还没有收藏的视频</div>
+        <p class="empty-state-text">在视频页点「收藏」，喜欢的视频就会出现在这里。</p>
+        <div class="empty-state-actions">
+          <router-link to="/videos" class="btn-primary">去视频页逛逛</router-link>
+        </div>
       </div>
     </template>
   </div>

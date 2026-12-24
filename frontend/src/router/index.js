@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { handleChunkLoadError, clearChunkReloadMark } from '../utils/chunk-reload'
 
 const routes = [
   {
@@ -116,6 +117,17 @@ const router = createRouter({
     if (savedPosition) return savedPosition
     return { top: 0 }
   }
+})
+
+// 部署后旧 index.html 引用的懒加载 chunk 已失效时，首次点击会静默失败；
+// 捕获动态导入失败并对目标路径硬刷新一次（sessionStorage 防死循环）。
+router.onError((error, to) => {
+  handleChunkLoadError(error, to?.fullPath)
+})
+
+// 成功到达目标页后清除自愈标记，下次部署仍可再次自愈
+router.afterEach((to, from, failure) => {
+  if (!failure) clearChunkReloadMark(to.fullPath)
 })
 
 export default router

@@ -105,11 +105,40 @@
         </div>
       </section>
 
-      <div v-if="!articles.length && !videos.length" class="empty-tip">
-        没有找到相关内容，换个关键词试试吧
+      <div v-if="!articles.length && !videos.length" class="empty-state">
+        <div class="empty-state-icon">🔍</div>
+        <div class="empty-state-title">没有找到相关内容</div>
+        <p class="empty-state-text">换个关键词、减少筛选条件，或试试下面的热门搜索。</p>
+        <div v-if="hotSearches.length" class="empty-state-actions">
+          <button
+            v-for="item in hotSearches.slice(0, 6)"
+            :key="item.keyword"
+            class="chip"
+            @click="pickHot(item.keyword)"
+          >
+            🔥 {{ item.keyword }}
+          </button>
+        </div>
+        <div v-else class="empty-state-actions">
+          <router-link to="/" class="btn-primary">回首页看看</router-link>
+        </div>
       </div>
     </template>
-    <div v-else class="empty-tip">输入关键词，或点击热门搜索开始探索</div>
+    <div v-else class="empty-state">
+      <div class="empty-state-icon">🧭</div>
+      <div class="empty-state-title">输入关键词开始探索</div>
+      <p class="empty-state-text">一站搜索校园文章与视频，或直接点一个热门搜索。</p>
+      <div v-if="hotSearches.length" class="empty-state-actions">
+        <button
+          v-for="item in hotSearches.slice(0, 6)"
+          :key="item.keyword"
+          class="chip"
+          @click="pickHot(item.keyword)"
+        >
+          🔥 {{ item.keyword }}
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 

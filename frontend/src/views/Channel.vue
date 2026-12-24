@@ -50,7 +50,15 @@
         <div v-if="videos.length" class="video-grid">
           <VideoCard v-for="video in videos" :key="video.id" :video="video" />
         </div>
-        <p v-else class="empty-tip">该频道还没有发布视频</p>
+        <div v-else class="empty-state">
+          <div class="empty-state-icon">📺</div>
+          <div class="empty-state-title">该频道还没有发布视频</div>
+          <p class="empty-state-text">{{ isOwnChannel ? '发布你的第一个视频，让大家认识你吧。' : '先去看看其他创作者的视频吧。' }}</p>
+          <div class="empty-state-actions">
+            <router-link v-if="isOwnChannel" to="/publish-video" class="btn-primary">🎬 发布视频</router-link>
+            <router-link v-else to="/videos" class="btn-primary">去看其他视频</router-link>
+          </div>
+        </div>
       </section>
       <section v-else>
         <div v-if="articles.length" class="article-list">
@@ -61,7 +69,15 @@
             :category-name="getCategoryName(article.categoryId)"
           />
         </div>
-        <p v-else class="empty-tip">该频道还没有发布文章</p>
+        <div v-else class="empty-state">
+          <div class="empty-state-icon">📝</div>
+          <div class="empty-state-title">该频道还没有发布文章</div>
+          <p class="empty-state-text">{{ isOwnChannel ? '写下你的第一篇文章，分享校园生活吧。' : '先去首页看看其他文章吧。' }}</p>
+          <div class="empty-state-actions">
+            <router-link v-if="isOwnChannel" to="/write" class="btn-primary">✍️ 写文章</router-link>
+            <router-link v-else to="/" class="btn-primary">去首页看看</router-link>
+          </div>
+        </div>
       </section>
     </template>
   </div>
@@ -115,11 +131,9 @@ const loadChannel = async (id) => {
   } catch (err) {
     console.error('加载频道失败:', err)
     channel.value = { user: {} }
-  } finally {
-    loading.value = false
   }
-  loadVideos(id)
-  loadArticles(id)
+  await Promise.allSettled([loadVideos(id), loadArticles(id)])
+  loading.value = false
 }
 
 const loadVideos = async (id) => {

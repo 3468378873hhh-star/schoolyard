@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 入口 HTML 不缓存：部署后立即拿到新 chunk 引用，避免移动端点不开要手动刷新
+       （真正的缓存头见 render.yaml headers，meta 仅作兜底） -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>校园博客系统</title>
   <meta name="description" content="校园博客系统：记录校园，分享青春。文章、视频、社交动态与智能推荐。">
   <meta name="theme-color" content="#6750a4">

@@ -1,5 +1,5 @@
 <template>
-  <article class="article-card" @click="goDetail">
+  <router-link :to="`/article/${article.id}`" class="article-card">
     <img v-if="article.coverImage && !coverFailed" :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="coverFailed = true" />
     <div v-else class="article-cover cover-gradient" :style="gradientStyle(article.coverGradient, article.id)">
       <span class="cover-letter">{{ (article.title || '文').charAt(0) }}</span>
@@ -9,7 +9,7 @@
       <p v-if="summary" class="article-summary" v-html="summaryHtml"></p>
       <div class="article-meta">
         <span v-if="categoryName" class="category-chip">{{ categoryName }}</span>
-        <span v-if="article.authorName" class="meta-author" @click.stop="goChannel">
+        <span v-if="article.authorName" class="meta-author" @click.stop.prevent="goChannel">
           <UserAvatar :avatar="article.authorAvatar" :name="article.authorName" :size="20" />
           {{ article.authorName }}
         </span>
@@ -19,7 +19,7 @@
         <span v-if="article.createdAt">{{ formatTime(article.createdAt) }}</span>
       </div>
     </div>
-  </article>
+  </router-link>
 </template>
 
 <script setup>
@@ -41,7 +41,6 @@ const summary = computed(() => props.article.summary || props.article.descriptio
 const titleHtml = computed(() => highlightKeyword(props.article.title || '', props.keyword))
 const summaryHtml = computed(() => highlightKeyword(summary.value, props.keyword))
 
-const goDetail = () => router.push(`/article/${props.article.id}`)
 const goChannel = () => {
   if (props.article.authorId) router.push(`/channel/${props.article.authorId}`)
 }
@@ -56,6 +55,13 @@ const goChannel = () => {
   border-radius: var(--md-radius-lg);
   cursor: pointer;
   transition: transform 0.2s, box-shadow 0.2s;
+  text-decoration: none;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.article-cover {
+  pointer-events: none;
 }
 .article-card:hover {
   transform: translateY(-2px);

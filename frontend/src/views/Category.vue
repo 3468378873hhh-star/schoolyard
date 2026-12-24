@@ -3,7 +3,7 @@
     <h1 class="category-title">{{ categoryName }}</h1>
     
     <div class="articles-list">
-      <div v-for="article in articles" :key="article.id" class="article-card" @click="goToArticle(article.id)">
+      <router-link v-for="article in articles" :key="article.id" :to="`/article/${article.id}`" class="article-card">
         <img v-if="article.coverImage && !failedCovers[article.id]" :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="failedCovers = { ...failedCovers, [article.id]: true }" />
         <div v-else class="article-cover cover-gradient" :style="gradientStyle(article.coverGradient, article.id)">
           <span class="cover-letter">{{ (article.title || '文').charAt(0) }}</span>
@@ -17,27 +17,34 @@
             <span class="date">{{ formatDate(article.createdAt) }}</span>
           </div>
         </div>
-      </div>
+      </router-link>
     </div>
-    
-    <div v-if="articles.length === 0" class="empty-tip">
-      该分类暂无文章
+
+    <div v-if="loading" class="empty-tip">加载中...</div>
+    <div v-else-if="articles.length === 0" class="empty-state">
+      <div class="empty-state-icon">📭</div>
+      <div class="empty-state-title">该分类暂无文章</div>
+      <p class="empty-state-text">这里还空着，来写下这个分类的第一篇文章吧。</p>
+      <div class="empty-state-actions">
+        <router-link to="/write" class="btn-primary">✍️ 写第一篇文章</router-link>
+        <router-link to="/" class="btn-tonal">回首页看看</router-link>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { getArticles } from '../api/article'
 import { getCategoryById } from '../api/category'
 import { gradientStyle } from '../utils'
 
 const route = useRoute()
-const router = useRouter()
 const articles = ref([])
 const categoryName = ref('')
 const failedCovers = ref({})
+const loading = ref(true)
 
 onMounted(() => {
   const categoryId = parseInt(route.params.id)
@@ -46,6 +53,7 @@ onMounted(() => {
 })
 
 const loadArticles = async (categoryId) => {
+  loading.value = true
   try {
     const res = await getArticles({ categoryId, page: 1, size: 50 })
     if (res.success) {
@@ -53,6 +61,8 @@ const loadArticles = async (categoryId) => {
     }
   } catch (err) {
     console.error('加载文章失败:', err)
+  } finally {
+    loading.value = false
   }
 }
 
@@ -65,10 +75,6 @@ const loadCategoryName = async (categoryId) => {
   } catch (err) {
     console.error('加载分类信息失败:', err)
   }
-}
-
-const goToArticle = (id) => {
-  router.push(`/article/${id}`)
 }
 
 const formatDate = (dateStr) => {
@@ -105,6 +111,13 @@ const formatDate = (dateStr) => {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
   cursor: pointer;
   transition: transform 0.3s, box-shadow 0.3s;
+  text-decoration: none;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.article-cover {
+  pointer-events: none;
 }
 
 .article-card:hover {

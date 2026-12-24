@@ -121,3 +121,377 @@ INSERT IGNORE INTO article_tags (article_id, tag_id) VALUES
 
 INSERT IGNORE INTO follows (user_id, follow_id) VALUES
 (2, 1), (3, 1), (3, 2);
+
+-- 以下丰富种子与 backend data.sql 同步（本脚本为旧版 7 表结构，无 videos/点赞/通知等表，
+-- 故不含去重转移与视频部分；全部语句幂等，可重复执行）
+-- ================= 丰富种子数据（文章/评论/标签/关注/视频，全部幂等） =================
+-- 新增种子用户（密码与现有种子相同哈希，即 123456；INSERT IGNORE 幂等）
+INSERT IGNORE INTO users (username, password, email, nickname, role, status) VALUES
+('wangqiang', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'wangqiang@example.com', '王强', 0, 1),
+('chenjing', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'chenjing@example.com', '陈静', 0, 1),
+('liuyang', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'liuyang@example.com', '刘洋', 0, 1),
+('zhaomin', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'zhaomin@example.com', '赵敏', 0, 1),
+('sunlei', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'sunlei@example.com', '孙磊', 0, 1),
+('wuhao', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'wuhao@example.com', '吴昊', 0, 1);
+
+-- 新增标签（INSERT IGNORE 按 name 唯一键幂等）
+INSERT IGNORE INTO tags (name, color, status) VALUES
+('考研', '#E74C3C', 1),
+('宿舍', '#F39C12', 1),
+('社团', '#16A085', 1),
+('实习', '#2980B9', 1),
+('面试', '#8E44AD', 1),
+('摄影', '#D35400', 1),
+('旅行', '#27AE60', 1),
+('读书', '#7D6608', 1),
+('编程', '#2E4053', 1),
+('前端', '#1ABC9C', 1),
+('后端', '#6C3483', 1),
+('数据库', '#935116', 1),
+('电影', '#922B21', 1);
+
+-- 新增种子文章：按 title 判重，category_id/author_id 按名称子查询，不写死自增 id
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '宿舍改造记：把四人间住出幸福感', '<p>刚搬进宿舍那会儿，四个人的行李堆满了过道，桌面上全是快递盒和没拆封的教材。住了两个月之后我们实在忍不了，约好一个周末彻底改造，预算每人五十块，目标是让宿舍能下脚、能学习、还能接待客人。</p><p>第一步是断舍离。每人清出一个收纳箱放换季衣物，床底统一用带轮子的扁箱，鞋子全部上墙挂鞋架。桌面只留电脑、台灯和水杯，其余东西进抽屉分类盒。光是这一步，过道就宽敞了一倍，扫地机器人都能顺利通过了。</p><p>第二步是氛围。阳台挂了串暖光小灯，墙上贴了我们四个人去海边玩的照片墙，公共区域放了一张小地毯和两个懒人沙发。晚上关掉大灯开小灯，宿舍立刻有了咖啡馆的感觉，复习周在这里背书都比去图书馆排队舒服。</p><p>最后定了一张值日表贴在门后，垃圾每天轮流带下楼，公共物品谁用完谁补。改造完已经三个月了，宿舍没有反弹成原来的样子。我的体会是，宿舍幸福感不靠花钱，靠的是每个人都愿意维护共同的空间。</p>', '花了两百块和一个周末，我们宿舍从杂物间变成了全楼参观对象。', (SELECT id FROM categories WHERE name = '校园生活'), (SELECT id FROM users WHERE username = 'chenjing'), '/covers/life.svg', 486, 72, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '宿舍改造记：把四人间住出幸福感');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '食堂窗口测评：这五家我能连吃一个月', '<p>大一刚入学时我对食堂的印象只有便宜和管饱，吃了两年之后才发现，窗口和窗口之间的差距比想象中大得多。这学期我专门做了个测评表，每家至少吃三次，记录价格、分量和排队时间，最后选出五家能连吃一个月的。</p><p>一食堂的黄焖鸡是性价比之王，十三块钱鸡肉给得实在，汤汁拌饭能多吃半碗，缺点是饭点排队要十分钟，建议错峰。二食堂的麻辣香锅可以自选荤素，称重计价对胃口小的人很友好，微辣就已经很香了，不用挑战特辣。</p><p>三食堂的兰州拉面师傅是真功夫，面条现拉，牛肉汤底熬得很清亮，加一份凉拌牛肉才十八块。清真窗口的烤包子每天限量，下午四点出炉，去晚了就没了。最后是教工食堂对外开放的自助，十五块随便吃，蔬菜种类全校最多。</p><p>小建议：食堂的隐藏吃法是窗口混搭，比如买一份白切鸡配隔壁的炒青菜，再去免费汤窗口打碗紫菜蛋花汤。吃得满足又不超预算，一个月伙食费能控制在九百以内。大家有私藏窗口欢迎在评论区补充。</p>', '吃遍三个食堂四十多个窗口后，整理出这份不踩雷清单。', (SELECT id FROM categories WHERE name = '校园生活'), (SELECT id FROM users WHERE username = 'wangqiang'), '/covers/coffee.svg', 923, 141, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '食堂窗口测评：这五家我能连吃一个月');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '加入社团一年后，我收获了什么', '<p>大一开学时我一口气报了四个社团，街舞社面试直接被刷，摄影协会让我等通知，最后只进了学生会宣传部和一个读书会。当时觉得挺挫败，现在回头看，被刷掉的经历反而让我想清楚了自己到底想投入什么。</p><p>宣传部的工作听起来光鲜，实际上是做海报、写推文、活动现场扛相机。第一次独立负责迎新晚会的宣传，我把时间表排错了，差点让节目单开天窗。学姐没有骂我，而是陪我连夜重排流程，从那以后我做任何事都会先列清单再动手。</p><p>读书会是另一种收获。每两周共读一本书，轮流做分享，逼着我把看过的东西讲出来。以前我读书只划线，现在会写读书笔记、提问题，期末写课程论文时明显感觉思路顺了很多。社团里认识的朋友也成了我大学最稳固的社交圈。</p><p>给新生的建议是：社团不在多，在于能不能坚持一年以上。面试被刷很正常，不代表你不行，只是匹配度的问题。选一两个真正感兴趣的，认真做事，收获的技能和朋友会陪你很久。</p>', '从面试被刷到当上部长，社团教会我的比课堂多得多。', (SELECT id FROM categories WHERE name = '校园生活'), (SELECT id FROM users WHERE username = 'liuyang'), '/covers/campus.svg', 358, 54, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '加入社团一年后，我收获了什么');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '校园夜跑打卡三十天，身体发生了什么变化', '<p>起因是体测一千米跑了五分多钟，差点不及格。我给自己定了一个小目标：每天晚上九点去操场跑三公里，不求速度，只求连续打卡三十天，下雨就改成在宿舍楼道爬楼梯。前三天小腿酸得下楼梯都扶墙，差点放弃。</p><p>第一周最难熬，跑一公里就想停。我改成跑走结合，跑四百米走一百米，配速放得很慢，听着播客不知不觉就跑完了。第二周开始能一口气跑完三公里，配速从八分钟提到了六分半，跑完之后出汗的感觉特别解压。</p><p>三十天下来，体重只掉了两公斤，但腰围明显小了一圈，裤子松了。最大的变化是睡眠，以前躺下要刷一小时手机，现在洗完澡沾枕头就睡，早上七点自然醒，上午的课也不犯困了。体测补测一千米跑进了四分半。</p><p>经验分享：装备不用贵，一双合脚的跑鞋足够；跑前热身五分钟，跑后拉伸，不然第二天腿会抗议；找个搭子互相监督，断签的概率会小很多。操场晚上人很多，氛围特别好，欢迎大家一起来夜跑。</p>', '每天晚上三公里坚持一个月，体重、睡眠和精神状态全变了。', (SELECT id FROM categories WHERE name = '校园生活'), (SELECT id FROM users WHERE username = 'sunlei'), '/covers/sports.svg', 641, 98, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '校园夜跑打卡三十天，身体发生了什么变化');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '图书馆占座那些事：我的自习室生存指南', '<p>每到期末周，图书馆早上七点开门，七点十分好位置就没了。我观察了一个学期，总结出一套自习室生存指南，希望能帮大家少走弯路，也呼吁大家文明占座，不要用一本书占一天的位置。</p><p>找座的诀窍是错峰和捡漏。上午十点和下午三点是人流低谷，很多同学去上课会空出位置；四楼靠窗的单人座看起来抢手，其实五楼的长桌区光线更好、插座更多。研讨室可以提前在公众号预约，小组复习特别合适。</p><p>占座的底线是：离开不超过半小时，桌面留一张写了返回时间的纸条。学校清理占座物品不是针对谁，而是让资源流动起来。我见过用书包占座一整天人却不来的，旁边站着找不到座的同学，那种场面真的很尴尬。</p><p>最后说说高效自习：手机开勿扰模式放包里，用番茄钟切分时间，每四十五分钟起来接水走动。图书馆的氛围本身就是最好的专注力训练场，周围人都在学，你很难心安理得地刷视频。祝大家期末顺利，门门高分。</p>', '期末周图书馆一座难求，分享我的找座、占座和高效自习经验。', (SELECT id FROM categories WHERE name = '校园生活'), (SELECT id FROM users WHERE username = 'zhaomin'), '/covers/library.svg', 512, 67, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '图书馆占座那些事：我的自习室生存指南');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '毕业季倒计时：和室友的最后一百天', '<p>开学那天四个女生拖着行李箱站在宿舍门口，互相客气地问你睡哪张床。转眼就到了大四，墙上的倒计时牌写着距离毕业还有一百天，我们决定把这段时间过得有仪式感一点，不留遗憾地告别。</p><p>我们列了一张清单：再去一次学校后山看日落，把食堂每个窗口吃一遍，在操场拍一组学士服照片，给四年里帮过我们的宿管阿姨送一束花。每完成一项就划掉一项，清单贴在门后，每天出门都能看到。</p><p>当然也有焦虑的时候。有人考研二战，有人秋招还没着落，有人准备出国。晚上熄灯后的卧谈会从聊八卦变成了聊未来，互相模拟面试、改简历、打气。宿舍大概就是这样，平时互相嫌弃，关键时刻最靠得住。</p><p>写这篇文章是想提醒学弟学妹，大学四年过得比想象中快。珍惜和室友相处的时间，矛盾能当面说开就别冷战，多拍点照片，毕业之后这些日常都会变成最珍贵的回忆。我们的一百天，才刚刚开始。</p>', '从大一的陌生人到无话不谈，记录我们宿舍的毕业倒计时。', (SELECT id FROM categories WHERE name = '校园生活'), (SELECT id FROM users WHERE username = 'lili'), '/covers/sunset.svg', 784, 132, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '毕业季倒计时：和室友的最后一百天');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '考研数学二轮复习：错题本到底怎么用', '<p>一轮复习结束时，我的错题本厚厚一本，错题抄得工工整整，但模考成绩一点没涨。后来我才意识到，抄错题只是自我感动，关键是分析错因和定期重做。二轮复习我换了方法，数学从九十多分提到了稳定一百二以上。</p><p>我的错题本只记三样东西：题目出处、错因分类、正确思路的一句话提示。错因分成概念不清、计算失误、方法没想到、审题漏条件四类。每周统计一次，哪类最多就专项补哪类。我的大头是计算失误，于是每天加练二十分钟限时计算。</p><p>重做节奏是三天、一周、一个月。重做时遮住答案完整写一遍，能独立做对就打勾，连续两次做对就可以划掉。划掉的题越来越多，成就感特别强，也能清楚看到自己的薄弱点在缩小。考前一个月只看还没划掉的题，效率极高。</p><p>工具上不用花哨，一个活页本足够，方便按章节增删。错题本的意义不是收藏错误，而是消灭错误。如果你的错题本越记越厚却从不回看，那它只是一本昂贵的笔记本。从今天起，给每道错题标上错因吧。</p>', '错题本不是抄题本，分享我二轮复习时真正有效的错题整理法。', (SELECT id FROM categories WHERE name = '学习心得'), (SELECT id FROM users WHERE username = 'chenjing'), '/covers/study.svg', 1056, 187, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '考研数学二轮复习：错题本到底怎么用');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '英语四六级听力精听法，亲测有效', '<p>我的英语听力曾经是四级最大的短板，听长对话基本靠猜。后来老师推荐了精听法，我坚持了两个月，六级听力只错了三个。方法不复杂，贵在坚持，分享给同样被听力折磨的同学。</p><p>精听的步骤是：选一段一到两分钟的真题音频，先完整听一遍把握大意，然后逐句听写，听不清的地方空着，反复听三到五遍，最后对照原文订正，把没听出来的连读、弱读标出来，再跟读模仿三遍。一段材料大概花四十分钟。</p><p>刚开始特别痛苦，一句话能空一半。但坚持两周后会明显感觉耳朵变灵了，以前糊成一团的语音开始能分辨出单词边界。我的经验是材料难度要略高于当前水平，真题最合适，不要一上来就听新闻，挫败感太强容易放弃。</p><p>时间安排上，每天四十分钟足够，放在早上或睡前都可以。精听加泛听结合，泛听可以用英文播客磨耳朵。听力没有捷径，但精听是性价比最高的笨办法，两个月后你会回来感谢现在的自己。</p>', '听力从听不懂到只错三个，我用的是笨但有效的精听练习。', (SELECT id FROM categories WHERE name = '学习心得'), (SELECT id FROM users WHERE username = 'zhaomin'), '/covers/banner-study.svg', 689, 94, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '英语四六级听力精听法，亲测有效');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '高数期末冲刺：两周从挂科边缘到八十五分', '<p>期中考试高数五十二分，我一度觉得这学期要挂了。离期末还有两周，我痛定思痛制定了冲刺计划，最后考了八十五分。把这套方法分享出来，希望能帮到同样在挂科边缘挣扎的同学。</p><p>第一步是摸清考点。把近三年期末真题找来，统计每章的出题频率和分值，极限、导数应用、定积分计算、级数是绝对大头，优先攻克。冷门章节只看基本概念，不恋战。复习顺序按分值从高到低，而不是按课本章节。</p><p>第二步是刷题方式。每天做一套真题的对应部分，限时完成，做完立刻订正，把错题涉及的公式和套路写在便利贴上贴墙。计算类题目一定要动手算，高数挂科很多不是不会，而是算错。常用积分公式和等价无穷小要背到条件反射。</p><p>最后三天回归课本例题和老师划的重点，很多期末题就是例题换个数字。考前一晚早点睡，状态比多刷一套题重要。两周逆袭的前提是真的投入，每天至少六小时。挂科边缘不可怕，放弃才可怕。</p>', '期中只考了五十二分，期末靠这套冲刺计划逆袭成功。', (SELECT id FROM categories WHERE name = '学习心得'), (SELECT id FROM users WHERE username = 'wangqiang'), '/covers/classroom.svg', 934, 156, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '高数期末冲刺：两周从挂科边缘到八十五分');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '番茄工作法实测：专注力真的能练出来吗', '<p>我一直觉得自己专注力差，写作业十分钟就想摸手机。听说番茄工作法能训练专注，我决定实测四十五天：二十五分钟专注加五分钟休息，四个番茄后长休二十分钟，用一款简单的计时软件记录每天完成的番茄数。</p><p>前一周非常难受，二十五分钟像一小时那么长，脑子里全是想刷的视频。我把手机放到另一个房间，只留纸笔和电脑，慢慢才熬过来。第二周开始能完整坐满一个番茄，第三周尝试把时长延长到四十分钟，居然也坚持下来了。</p><p>数据上看，第一周每天平均完成六个番茄，第四周能完成十个，写论文的产出从每天八百字涨到两千字。更重要的是心理变化：以前面对大任务就焦虑拖延，现在会先拆成番茄，告诉自己只专注二十五分钟，启动成本低了很多。</p><p>我的结论是专注力确实能练，但番茄法不是魔法，它本质是帮你建立仪式感和反馈。休息时不要刷短视频，那会让大脑更难回到状态，起来走动、喝水、看远处效果最好。想试的同学从每天四个番茄开始，别贪多。</p>', '用番茄钟坚持了四十五天，记录专注力的真实变化。', (SELECT id FROM categories WHERE name = '学习心得'), (SELECT id FROM users WHERE username = 'liuyang'), '/covers/coffee.svg', 447, 61, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '番茄工作法实测：专注力真的能练出来吗');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '如何读一本专业书：我的三遍阅读法', '<p>专业书和小说不一样，从第一页逐字读到最后往往坚持不到第三章。我摸索出一套三遍阅读法，读完过操作系统、数据库系统概念等好几本大部头，分享给想啃专业书的同学。</p><p>第一遍只看骨架：目录、前言、每章小结和图表，目标是搞清这本书讲什么、章节之间什么关系，一到两小时搞定。看完骨架再决定哪些章节精读、哪些略读，避免在不重要的细节上耗光热情。</p><p>第二遍精读重点章节，边读边做笔记，但笔记只记自己的理解和疑问，不抄原文。遇到看不懂的地方先标记跳过，很多概念在后面章节会自然解开。配合课后习题或代码实验，理解会深一层，比如读数据库时亲手建表查询。</p><p>第三遍是输出：用思维导图复述全书结构，或者写一篇博客讲给别人听。能讲清楚才算真懂，讲不清的地方就是知识漏洞，回头补。读书的终点不是读完，而是能用。三遍法看似慢，其实比假装读完快得多。</p>', '专业书读不下去怎么办？分享我坚持了三年的三遍阅读法。', (SELECT id FROM categories WHERE name = '学习心得'), (SELECT id FROM users WHERE username = 'zhangwei'), '/covers/library.svg', 398, 58, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '如何读一本专业书：我的三遍阅读法');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '考研择校避坑指南：数据比感觉更重要', '<p>考研圈有句话，选择大于努力。我备考时花了两周专门研究择校，最后上岸了目标院校。把收集数据的方法和踩过的坑分享出来，希望学弟学妹别只凭名校情结做决定。</p><p>要查的数据有五类：近三年复试线和录取最低分、报录比、推免占比、专业课真题难度、复试刷人比例。这些在学校研究生院官网和研招网都能查到，论坛经验帖只能作参考。尤其注意推免占比，统考名额被推免占掉大半的学校要慎重。</p><p>几个常见的坑：一是只看复试线不看录取均分，有些学校复试线低但录取的都是高分；二是大小年，去年爆冷的学校今年往往扎堆报考；三是专业课压分，某些学校专业课平均分只有九十多，调剂时非常吃亏，要提前打听。</p><p>我的建议是做一张对比表，把五所候选学校的数据列齐，再结合自己的模考水平分冲、稳、保三档，九月预报名前定下来就别再摇摆。择校花的时间，是考研全程性价比最高的投入。</p>', '择校决定考研成败的一半，分享我收集数据的方法和避坑经验。', (SELECT id FROM categories WHERE name = '学习心得'), (SELECT id FROM users WHERE username = 'sunlei'), '/covers/banner-study.svg', 872, 129, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '考研择校避坑指南：数据比感觉更重要');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '笔记软件大横评：手写和电子到底选哪个', '<p>大学两年我试过纸质笔记本、平板手写、Notion和Obsidian，每次换工具都以为找到了终极方案。折腾一圈后发现，没有最好的工具，只有最适合场景的工具。分享我的真实使用感受。</p><p>课堂笔记我站平板手写。老师讲得快，公式图表多，手写跟得上，写完自动同步云端，期末按关键词搜索就能定位。缺点是字丑的人写完自己都认不出，复习时还得整理一遍。纸质笔记本胜在仪式感和不分心，但查找太痛苦。</p><p>知识管理我用双链笔记。把课程概念拆成卡片互相链接，复习时能顺着链接把知识网络走一遍，写论文找素材也方便。但它学习成本高，插件装多了容易陷入折腾工具、忘记学习的陷阱，我就曾经花一周调主题配色。</p><p>我的最终方案是混合制：课堂用平板手写，课后把重点整理进双链笔记，读书笔记和灵感用手机备忘录随手记。工具是为学习服务的，如果整理笔记的时间超过学习本身，就该简化了。大家都在用什么工具，评论区交流一下。</p>', '用了两年四款笔记工具后，我的结论是各有适用场景。', (SELECT id FROM categories WHERE name = '学习心得'), (SELECT id FROM users WHERE username = 'wuhao'), '/covers/study.svg', 356, 47, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '笔记软件大横评：手写和电子到底选哪个');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '从零搭建个人博客：Spring Boot加Vue全记录', '<p>一直想有个自己的博客，记录学习笔记和项目经验。今年终于动手，用Spring Boot做后端、Vue3做前端，花了三个周末搭完并部署上线。这篇文章复盘整个过程，给想练手的同学一个参考路线。</p><p>后端选型上，Spring Boot加MyBatis-Plus开发效率很高，用户、文章、评论、标签几张表很快就建好了。登录用JWT，密码BCrypt加密，接口统一返回格式。最大的坑是跨域和图片上传，前者靠配置类解决，后者我直接用了对象存储，省得自己维护文件服务。</p><p>前端用Vue3加Element Plus，文章列表、详情、Markdown编辑器、后台管理一应俱全。状态管理用Pinia，路由守卫处理登录拦截。踩过的坑包括富文本内容渲染的XSS防护、分页参数不一致、以及打包后静态资源路径404，都是细节但很磨人。</p><p>部署用了免费的云服务，前端静态托管、后端容器、数据库用云MySQL，域名和HTTPS也都配齐了。整个项目最大的收获不是技术本身，而是走完了一个产品从想法到上线的全流程。代码已开源，欢迎来交流，也欢迎大家访问我的博客留言。</p>', '前后端分离博客从立项到部署的完整复盘，含踩坑清单。', (SELECT id FROM categories WHERE name = '技术分享'), (SELECT id FROM users WHERE username = 'zhangwei'), '/covers/tech.svg', 1218, 203, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '从零搭建个人博客：Spring Boot加Vue全记录');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT 'MySQL索引失效的七种常见写法', '<p>面试被问到索引失效，我只答出两种，回来专门整理了一遍。结合自己的项目经验，总结七种最常见的索引失效写法，每种都附了验证方法，建议收藏慢慢看。</p><p>第一种是对索引列使用函数，比如对创建时间用日期函数截取，索引就用不上了，应该改成范围查询。第二种是隐式类型转换，字段是字符串却传数字参数，数据库会逐行转换。第三种是模糊查询以百分号开头，前缀匹配失效。</p><p>第四种是联合索引不遵循最左前缀，跳过第一列直接查第二列。第五种是范围查询后的列失效，联合索引里范围列后面的列用不上。第六种是使用不等于或否定条件时优化器可能放弃索引。第七种是数据量太小或区分度太低，优化器认为全表扫描更快，这其实不算失效。</p><p>验证方法是用执行计划看是否走索引、扫描行数多少，养成写完SQL先看执行计划的习惯。索引不是建得越多越好，每个索引都有维护成本。理解原理比背结论重要，面试官追问时能讲清为什么才是关键。</p>', '明明建了索引却不走，总结七种最常见的索引失效场景。', (SELECT id FROM categories WHERE name = '技术分享'), (SELECT id FROM users WHERE username = 'wangqiang'), '/covers/banner-tech.svg', 763, 118, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = 'MySQL索引失效的七种常见写法');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '前端工程化入门：Vite为什么这么快', '<p>我们课程项目的构建工具从Webpack换到Vite后，冷启动从四十秒变成一秒，热更新几乎无感。这篇文章用通俗的方式讲讲Vite快的原因，适合刚接触前端工程化的同学。</p><p>Webpack的思路是先打包再启动：项目越大，要处理的模块越多，启动越慢。Vite反过来，利用浏览器原生支持ES模块的特性，开发时不打包，浏览器请求哪个模块，服务器就即时编译返回哪个，所以启动几乎瞬间完成。</p><p>依赖预构建是另一个关键。第三方库用esbuild提前打包成单个模块，esbuild用Go语言编写，速度比传统工具快几十倍。热更新时Vite只重新编译改动的那一个模块，并通过WebSocket通知浏览器局部刷新，不用整页重载。</p><p>生产环境Vite用Rollup打包，产物质量有保证。迁移成本也不高，配置文件比Webpack简洁很多。我的建议是新项目直接上Vite，老项目评估插件兼容性后再迁移。理解工具背后的原理，面试时也能聊得有深度。</p>', '从Webpack迁移到Vite后，启动时间从四十秒降到一秒，聊聊原理。', (SELECT id FROM categories WHERE name = '技术分享'), (SELECT id FROM users WHERE username = 'lili'), '/covers/vue.svg', 592, 87, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '前端工程化入门：Vite为什么这么快');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT 'Git协作规范：我们小组踩过的坑', '<p>课程项目五个人一起开发，前三天光解决代码冲突就花了一半时间。后来我们定了一套协作规范，效率立刻上来了。把踩过的坑和规范分享出来，适合第一次团队开发的同学。</p><p>最大的坑是所有人直接往主分支提交，冲突不断还互相覆盖。规范第一条：主分支只合并不直接提交，每人开自己的功能分支，命名带上功能和姓名，比如功能-登录-张三。合并前先拉取最新主分支，在自己分支上解决冲突。</p><p>提交信息也要规范。我们约定格式是类型加简短说明，比如新增、修复、优化开头，方便回溯。一次提交只做一件事，不要把改样式和改逻辑混在一起，出问题时很难定位。提交前自己先跑一遍项目，编译不过的代码不许推。</p><p>还有两个小习惯：每天开工先同步代码，收工前把进度推到远程分支；配置文件和依赖目录写进忽略名单，避免把本地环境带进仓库。Git协作的本质是沟通，规范越简单越容易坚持。祝大家的课程项目都顺利交付。</p>', '课程项目五个人协作两周，总结出这份Git避坑规范。', (SELECT id FROM categories WHERE name = '技术分享'), (SELECT id FROM users WHERE username = 'wuhao'), '/covers/tech.svg', 431, 63, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = 'Git协作规范：我们小组踩过的坑');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT 'Redis缓存穿透、击穿、雪崩一次讲清', '<p>缓存穿透、击穿、雪崩是后端面试的常客，很多人背了定义却分不清。这篇文章用奶茶店排队的例子讲清三者的区别和解决方案，看完保证能自己复述。</p><p>缓存穿透是查一个根本不存在的数据，缓存里没有，请求每次都打到数据库，恶意攻击常用这招。好比有人反复点菜单上没有的奶茶，店员每次都要去后厨确认。解法是缓存空值，或者用布隆过滤器提前拦截不存在的请求。</p><p>缓存击穿是某个热点数据刚好过期，瞬间大量请求涌向数据库。好比爆款奶茶刚下架，排队的人全去问后厨。解法是热点数据永不过期，或者加互斥锁，只让一个请求去查数据库重建缓存，其他人等结果。</p><p>缓存雪崩是大量缓存同时过期，数据库被瞬间压垮。好比全店奶茶同一时间下架，所有顾客都涌向后厨。解法是给过期时间加随机值错开高峰，配合多级缓存和限流降级。记住三者的触发条件不同，解法自然就分清了。</p>', '面试高频题，用生活化的例子讲清三个缓存问题的区别和解法。', (SELECT id FROM categories WHERE name = '技术分享'), (SELECT id FROM users WHERE username = 'liuyang'), '/covers/java.svg', 688, 104, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = 'Redis缓存穿透、击穿、雪崩一次讲清');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '校园摄影入门：手机也能拍出大片感', '<p>很多同学觉得摄影要先买相机，其实手机完全够用。我用手机拍了一年校园，照片还被学校公众号采用过。分享几个立刻能用的技巧，帮你把日常照片拍出大片感。</p><p>第一是光线。清晨和傍晚的黄金时段光线最柔和，教学楼、湖边、林荫道在这个时候随便拍都好看。正午顶光最难看，人物脸上一半阴影，尽量避开。逆光拍剪影也是校园出片利器，傍晚的操场和图书馆台阶都很适合。</p><p>第二是构图。打开手机的九宫格辅助线，把主体放在交叉点上；用走廊、楼梯、树枝做引导线，画面立刻有纵深感；留白不要怕，大面积天空配一个小小的人影，氛围感拉满。拍建筑时蹲低一点仰拍，气势完全不同。</p><p>第三是后期。手机自带编辑就够了，适当提高对比度和饱和度，裁掉杂乱边缘。不要过度滤镜，真实的校园色彩本身就很美。摄影的本质是观察，带着发现美的眼睛走路，校园每天都不一样。欢迎在评论区晒你的校园照片。</p>', '不用买相机，用手机记录校园四季的构图和光线技巧。', (SELECT id FROM categories WHERE name = '娱乐休闲'), (SELECT id FROM users WHERE username = 'chenjing'), '/covers/sunset.svg', 527, 89, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '校园摄影入门：手机也能拍出大片感');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '周末去哪儿：学校周边三条宝藏路线', '<p>每个周末都纠结去哪儿玩，远了累、近了无聊。我把学校周边探索了一遍，整理出三条宝藏路线，公交直达、半天搞定、人均不超过五十块，适合和室友或朋友一起出门透气。</p><p>路线一是老城漫步：坐公交到老街，吃一碗本地人排队的豆腐脑，逛逛旧书市场和手作小店，最后去城墙公园看日落。整条路线慢慢走三小时，拍照特别出片，还能淘到便宜的二手书和唱片。</p><p>路线二是湖边骑行：学校门口共享单车出发，沿湖骑行道一圈约八公里，中间有观鸟台和草坪可以野餐。建议下午四点出发，骑到对岸正好看晚霞，带点零食和野餐垫，成本几乎为零，运动量也达标了。</p><p>路线三是文艺打卡：市美术馆免费开放，旁边就是独立书店和咖啡馆集中的街区。看完展去书店盖章，再喝杯手冲，周末的仪式感拉满。出门前记得查开放时间，带好学生证，很多场馆学生免费。</p>', '不想宅宿舍又不想花大钱，这三条半日游路线亲测好玩。', (SELECT id FROM categories WHERE name = '娱乐休闲'), (SELECT id FROM users WHERE username = 'zhaomin'), '/covers/entertainment.svg', 603, 95, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '周末去哪儿：学校周边三条宝藏路线');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '宿舍歌单分享：写代码时我循环的十首歌', '<p>写代码时听什么歌是个学问：太燃了容易分心，太静了又犯困。我试了大半年，整理出一份循环歌单，节奏稳定、歌词不抢戏，特别适合编程和写作业时当背景音。</p><p>歌单以纯音乐和轻电子为主。久石让的钢琴曲适合攻坚难题，心能静下来；一些独立音乐人的吉他指弹适合日常编码，旋律有记忆点但不吵。偶尔加两首节奏明快的城市流行，提神效果比咖啡还好。</p><p>我的经验是歌单长度控制在一小时左右，循环播放形成条件反射，一听前奏就进入状态，这其实是一种专注力锚点。音量开到刚好盖住环境噪音即可，歌词多的歌尽量避开，写代码时大脑处理语言的带宽很宝贵。</p><p>最后提醒，戴耳机久了记得休息耳朵，每小时摘下来活动一下。歌单我整理在评论区了，大家有私藏的专注歌单也欢迎分享，让我们把宿舍变成最有氛围的自习室。</p>', '写代码需要专注又不无聊，分享我的私藏循环歌单。', (SELECT id FROM categories WHERE name = '娱乐休闲'), (SELECT id FROM users WHERE username = 'wuhao'), '/covers/music.svg', 374, 56, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '宿舍歌单分享：写代码时我循环的十首歌');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '经典电影补课清单：这五部值得二刷', '<p>大学是补电影最好的时期，时间相对自由，又能和室友一起讨论。我精选了五部值得二刷的经典，每部都能带来不同的思考，周末不知道看什么时照着清单来就行。</p><p>科幻类首推两千年太空漫游，画面和配乐放到今天依然震撼，关于人工智能的讨论超前了几十年。另一部是星际穿越，亲情线和硬科幻结合得极好，二刷时注意细节伏笔，会有全新的理解。</p><p>剧情类推荐肖申克的救赎，关于希望和坚持，低谷期看特别有力量；楚门的世界则让人反思真实与表演，在短视频时代看别有意味。动画类选千与千寻，成长主题跨越年龄，每次看都有新感动。</p><p>观影小建议：关灯、用大屏、手机静音，仪式感能让体验翻倍。看完和朋友聊聊各自的理解，或者写几句短评，电影的后劲会更长。大家心中的必看清单是什么，评论区交换一下。</p>', '从科幻到剧情，精选五部适合大学生二刷的经典电影。', (SELECT id FROM categories WHERE name = '娱乐休闲'), (SELECT id FROM users WHERE username = 'lili'), '/covers/entertainment.svg', 716, 121, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '经典电影补课清单：这五部值得二刷');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '羽毛球场约球指南：新手如何融入球局', '<p>我大一时羽毛球水平停留在公园老大爷阶段，想打球又怕拖后腿，站在场边看了好几次。后来慢慢融入了固定球局，现在每周打三次。分享新手融入球局的经验，希望能帮到同样社恐的同学。</p><p>第一步是选对场子。学校羽毛球馆有新手场和高手场之分，先去新手场打双打，压力小很多。装备不用一步到位，一双防滑的运动鞋加一把入门拍足够，等确定热爱再升级。记得自带球，这是球场礼仪。</p><p>第二步是态度。新手最受欢迎的品质不是技术，是积极跑动和主动捡球。失误了大方道歉，队友打出好球及时夸。双打站位先学最基础的前后站位，轮转规则搞懂了，队友会愿意带你打。进步快的人往往是因为场次多。</p><p>第三步是坚持和保护。固定每周两到三次，水平肉眼可见地涨。打前热身、打后拉伸，膝盖和手腕要保护好。运动带来的朋友和快乐，是大学生活很重要的部分，勇敢迈出第一步吧。</p>', '从不敢上场到每周固定球局，新手融入羽毛球圈的经验谈。', (SELECT id FROM categories WHERE name = '娱乐休闲'), (SELECT id FROM users WHERE username = 'sunlei'), '/covers/sports.svg', 342, 49, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '羽毛球场约球指南：新手如何融入球局');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '探店记录：校门口那家开了十年的面馆', '<p>校门口巷子深处有一家不起眼的面馆，没有招牌灯箱，门口只挂一块木牌。我大一被学长带去吃了一次，从此成了常客。老板说这家店开了十年，靠的全是回头客和口口相传。</p><p>招牌是牛肉面，汤头每天凌晨现熬，牛肉炖得软烂入味，面条是手工擀的，筋道有嚼劲，一碗才十二块。隐藏吃法是加一份卤蛋和一碟泡菜，泡菜是老板娘自己腌的，酸辣开胃，配面绝了。冬天来一碗，浑身都暖和。</p><p>这家店最打动我的是人情味。老板记得每个常客的口味，我进门不用说话，他就喊老样子多加香菜。期末复习周他还给学生免费加面，说吃饱了才有力气考试。这种小店，是大学城独有的人间烟火气。</p><p>地址在校门口右转第二条巷子，营业到晚上十点。饭点人多要拼桌，建议错峰。希望这样的小店能一直开下去，也希望大家多支持学校周边认真做吃食的商家。你们学校门口有什么宝藏小店，评论区安利一下。</p>', '藏在校门口巷子里的老面馆，十块钱吃出家的味道。', (SELECT id FROM categories WHERE name = '娱乐休闲'), (SELECT id FROM users WHERE username = 'wangqiang'), '/covers/coffee.svg', 558, 83, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '探店记录：校门口那家开了十年的面馆');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '秋招时间线全梳理：大三暑假就要开始准备', '<p>很多同学以为秋招是九月的事，结果八月提前批就结束了。我去年完整走完秋招，拿到三个offer，把时间线梳理出来，大三的同学现在就可以对照准备了。</p><p>大三下学期到暑假是准备期：打磨简历、刷笔试题、补项目经历。七月开始有企业的提前批，免笔试直通面试，是上岸的好机会。八月到九月是网申高峰，岗位最多，要海投但也要有针对性，每家公司简历微调关键词。</p><p>九月到十月是笔试面试密集期，经常一天两场，要提前练好自我介绍和项目讲述。十月底开始发offer，十一月补录，十二月基本收尾。整个过程强度很大，建议提前和导师沟通好时间，课程安排留出弹性。</p><p>几个提醒：建立投递台账记录每家进度，避免重复投和错过笔试；笔试用自己的电脑提前装好环境；心态要稳，被拒是常态，我投了八十家才拿到第一个offer。秋招拼的是准备和坚持，早开始的人优势巨大。</p>', '秋招不是秋天才开始，完整时间线和每个阶段的任务清单。', (SELECT id FROM categories WHERE name = '求职招聘'), (SELECT id FROM users WHERE username = 'zhaomin'), '/covers/career.svg', 1093, 174, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '秋招时间线全梳理：大三暑假就要开始准备');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '简历改了八版后，我总结的五个原则', '<p>我的简历第一版投出去二十份，面试邀约一个都没有。后来请学长和老师轮流帮我改，前后改了八版，邀约率明显提升。总结五个原则，分享给正在写简历的同学。</p><p>第一，一页纸原则。应届生经历有限，一页足够，两页反而显得注水。第二，结果量化。不要写负责了公众号运营，要写三个月涨粉两千、阅读量翻倍，数字最有说服力。第三，动词开头，用主导、搭建、优化代替参与、协助。</p><p>第四，针对岗位定制。投产品岗就突出用户调研和数据分析，投开发岗就突出技术栈和项目难点，一份简历投所有岗位是大忌。第五，排版干净，字体统一，重点加粗，文件用PDF命名为姓名加岗位，方便HR归档。</p><p>最后提醒，简历上的每句话都要经得起追问，写了的技能要能讲出细节，造假是红线。改简历的过程也是复盘大学经历的过程，越早开始，越知道自己缺什么、该补什么。祝大家都能拿到心仪的面试邀约。</p>', '从石沉大海到面试邀约不断，简历优化的实战原则分享。', (SELECT id FROM categories WHERE name = '求职招聘'), (SELECT id FROM users WHERE username = 'chenjing'), '/covers/career.svg', 847, 136, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '简历改了八版后，我总结的五个原则');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT 'Java后端面试高频题：集合与并发篇', '<p>秋招面了十几家Java后端，集合与并发是必问区。这篇文章整理高频问题和答题思路，不是背答案，而是讲清面试官想考察什么，帮大家准备得更有针对性。</p><p>集合部分最爱问HashMap：底层结构、扩容机制、为什么线程不安全、和ConcurrentHashMap的区别。答题时要讲清数组加链表加红黑树的设计原因，以及扰动函数如何减少哈希冲突。只背结论容易被追问倒，理解设计动机才能应对连环问。</p><p>并发部分高频题包括线程池参数如何设置、synchronized和Lock的区别、volatile的作用、AQS的原理。线程池要能结合业务场景谈，比如CPU密集和IO密集的线程数设置不同，这类结合实践的回答最加分。</p><p>准备方法上，我建议每个知识点都亲手写代码验证，比如自己实现一个简易版HashMap或线程池。面试前把项目里用到的并发场景梳理一遍，能讲出真实案例比背八股强得多。祝大家面试顺利，offer拿到手软。</p>', '整理了面试被问最多的集合与并发问题，附答题思路。', (SELECT id FROM categories WHERE name = '求职招聘'), (SELECT id FROM users WHERE username = 'zhangwei'), '/covers/java.svg', 925, 148, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = 'Java后端面试高频题：集合与并发篇');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '实习投递复盘：投了六十家之后的心得', '<p>找暑期实习时我投了六十家公司，前三十家石沉大海，后来调整策略，拿到了两家大厂的面试和一个offer。把复盘心得分享出来，希望能帮学弟学妹少走弯路。</p><p>前期的问题是海投不筛选，岗位匹配度低，简历又是通用版，HR扫一眼就过了。后来我改成精选投递：每周研究五家目标公司的岗位要求，把简历和项目经历往要求上靠，投递量降了，回复率反而上来了。</p><p>渠道上，内推的回复率远高于官网海投。不要不好意思找学长学姐内推，大多数人都愿意帮忙，记得附上简历和简短自我介绍，方便对方转发。学校的就业公众号和宣讲会也是好渠道，现场投递有时能直接面试。</p><p>心态方面，投递是概率游戏，被拒不代表你不行，可能只是岗位招满了。建立台账、定期复盘、持续补技能，把找实习当成一个项目来管理。我的经历证明，策略对了，六十家的经验不会白费。</p>', '从海投无音讯到拿到大厂实习，复盘投递策略的调整过程。', (SELECT id FROM categories WHERE name = '求职招聘'), (SELECT id FROM users WHERE username = 'liuyang'), '/covers/banner-campus.svg', 634, 92, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '实习投递复盘：投了六十家之后的心得');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '群面无领导小组讨论，到底在考察什么', '<p>群面是很多同学的噩梦，怕抢不到话，又怕说错话。我秋招参加了五场无领导小组讨论，从全程沉默到被选为汇报人，慢慢摸清了面试官到底在看什么，分享给大家。</p><p>面试官考察的不是谁声音大，而是团队协作能力：能不能倾听、能不能推进讨论、能不能整合观点。抢着当领导者但压制别人的人，往往第一个被淘汰。有效的角色包括框架提出者、时间管理者、观点总结者，选适合自己的。</p><p>实用技巧有三条：开局先花一分钟理清题目再发言，避免跑偏；发言要有结构，先结论后理由，控制在一分钟内；主动cue没说话的同学，既显格局又推进讨论。记录员和汇报人是加分角色，但汇报要忠实呈现团队结论。</p><p>最后提醒，群面是团队作战，全组被淘汰的情况很常见，内耗的组谁都过不了。把目标定为让团队产出好方案，个人的表现自然会被看见。平时多参加小组作业和社团讨论，就是最好的练习。</p>', '参加了五场群面后，总结出面试官的观察维度和实用技巧。', (SELECT id FROM categories WHERE name = '求职招聘'), (SELECT id FROM users WHERE username = 'wuhao'), '/covers/classroom.svg', 471, 68, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '群面无领导小组讨论，到底在考察什么');
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
+SELECT '拿到offer之后：签三方前要确认的细节', '<p>拿到offer的喜悦过后，签三方时千万别糊涂。我签约前特意请教了就业中心的老师，整理了要确认的细节清单，分享给即将签约的同学，避免踩坑。</p><p>第一确认薪资构成：月薪是固定还是含绩效，年终奖几个月、发放条件是什么，五险一金的缴纳基数和比例。口头承诺要落到书面，offer邮件和三方协议上的数字要一致，有疑问当场问HR，不要不好意思。</p><p>第二确认工作地点和岗位。有些公司签约时只写城市大类，入职分配可能去异地。岗位名称和职责也要明确，避免入职后被调到完全不相关的部门。试用期时长和试用期工资比例，法律有明确规定，低于八折要警惕。</p><p>第三了解违约条款。考研考公成功、或者拿到更好的offer想解约，违约金多少、流程怎么走，提前心里有数。签完三方记得拍照留存，学校就业系统及时登记。签约是职场第一课，认真对待是对自己负责。</p>', '签三方不是走形式，这几个细节确认清楚再签字。', (SELECT id FROM categories WHERE name = '求职招聘'), (SELECT id FROM users WHERE username = 'sunlei'), '/covers/career.svg', 689, 97, 0, 1
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '拿到offer之后：签三方前要确认的细节');
+
+-- 文章标签关联：按文章标题+标签名子查询，INSERT IGNORE 幂等（每篇新文章至少 2 个标签）
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('宿舍', '生活') WHERE a.title = '宿舍改造记：把四人间住出幸福感';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('美食', '校园') WHERE a.title = '食堂窗口测评：这五家我能连吃一个月';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('社团', '校园日常') WHERE a.title = '加入社团一年后，我收获了什么';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('运动', '生活') WHERE a.title = '校园夜跑打卡三十天，身体发生了什么变化';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('校园', '读书') WHERE a.title = '图书馆占座那些事：我的自习室生存指南';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('宿舍', '校园') WHERE a.title = '毕业季倒计时：和室友的最后一百天';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('考研', '学习') WHERE a.title = '考研数学二轮复习：错题本到底怎么用';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('学习', '生活') WHERE a.title = '英语四六级听力精听法，亲测有效';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('学习', '校园') WHERE a.title = '高数期末冲刺：两周从挂科边缘到八十五分';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('学习', '生活') WHERE a.title = '番茄工作法实测：专注力真的能练出来吗';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('读书', '学习') WHERE a.title = '如何读一本专业书：我的三遍阅读法';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('考研', '学习') WHERE a.title = '考研择校避坑指南：数据比感觉更重要';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('学习', '科技') WHERE a.title = '笔记软件大横评：手写和电子到底选哪个';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('后端', '前端', '编程') WHERE a.title = '从零搭建个人博客：Spring Boot加Vue全记录';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('数据库', '后端') WHERE a.title = 'MySQL索引失效的七种常见写法';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('前端', 'Vue', '编程') WHERE a.title = '前端工程化入门：Vite为什么这么快';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('编程', '科技') WHERE a.title = 'Git协作规范：我们小组踩过的坑';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('后端', '数据库', 'Java') WHERE a.title = 'Redis缓存穿透、击穿、雪崩一次讲清';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('摄影', '校园日常') WHERE a.title = '校园摄影入门：手机也能拍出大片感';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('旅行', '校园') WHERE a.title = '周末去哪儿：学校周边三条宝藏路线';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('音乐', '生活') WHERE a.title = '宿舍歌单分享：写代码时我循环的十首歌';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('电影', '生活') WHERE a.title = '经典电影补课清单：这五部值得二刷';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('运动', '社团') WHERE a.title = '羽毛球场约球指南：新手如何融入球局';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('美食', '旅行') WHERE a.title = '探店记录：校门口那家开了十年的面馆';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('实习', '面试') WHERE a.title = '秋招时间线全梳理：大三暑假就要开始准备';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('面试', '实习') WHERE a.title = '简历改了八版后，我总结的五个原则';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('面试', '后端', 'Java') WHERE a.title = 'Java后端面试高频题：集合与并发篇';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('实习', '面试') WHERE a.title = '实习投递复盘：投了六十家之后的心得';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('面试', '社团') WHERE a.title = '群面无领导小组讨论，到底在考察什么';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('实习', '校园') WHERE a.title = '拿到offer之后：签三方前要确认的细节';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('校园日常') WHERE a.title = '我的大学生活';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('前端', '编程') WHERE a.title = 'Vue3学习笔记';
+INSERT IGNORE INTO article_tags (article_id, tag_id) SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('后端', '编程') WHERE a.title = 'Java后端开发入门';
+
+-- 新增评论：按 (article_id, content) 判重；回复的 parent_id 按同文章父评论 content 子查询
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '床底带轮子的扁箱太实用了，我们宿舍也刚买，打扫卫生方便多了', 0, 1 FROM articles a JOIN users u ON u.username = 'wangqiang'
+WHERE a.title = '宿舍改造记：把四人间住出幸福感' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '床底带轮子的扁箱太实用了，我们宿舍也刚买，打扫卫生方便多了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '对对对，而且换季衣服全塞进去，衣柜立刻空出一半', p.id, 1 FROM articles a JOIN users u ON u.username = 'chenjing' JOIN comments p ON p.article_id = a.id AND p.content = '床底带轮子的扁箱太实用了，我们宿舍也刚买，打扫卫生方便多了'
+WHERE a.title = '宿舍改造记：把四人间住出幸福感' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '对对对，而且换季衣服全塞进去，衣柜立刻空出一半');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '黄焖鸡我投一票，汤汁拌饭真的绝，就是排队太久了', 0, 1 FROM articles a JOIN users u ON u.username = 'lili'
+WHERE a.title = '食堂窗口测评：这五家我能连吃一个月' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '黄焖鸡我投一票，汤汁拌饭真的绝，就是排队太久了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '补充一个，三食堂的煎饼果子早上排队最长，但值得', 0, 1 FROM articles a JOIN users u ON u.username = 'sunlei'
+WHERE a.title = '食堂窗口测评：这五家我能连吃一个月' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '补充一个，三食堂的煎饼果子早上排队最长，但值得');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '被街舞社刷掉太真实了，我也是面试了三个才进一个', 0, 1 FROM articles a JOIN users u ON u.username = 'zhaomin'
+WHERE a.title = '加入社团一年后，我收获了什么' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '被街舞社刷掉太真实了，我也是面试了三个才进一个');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '哈哈同是天涯沦落人，不过后来发现适合自己的才是最好的', p.id, 1 FROM articles a JOIN users u ON u.username = 'liuyang' JOIN comments p ON p.article_id = a.id AND p.content = '被街舞社刷掉太真实了，我也是面试了三个才进一个'
+WHERE a.title = '加入社团一年后，我收获了什么' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '哈哈同是天涯沦落人，不过后来发现适合自己的才是最好的');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '跑走结合这个方法好，我之前一上来就猛跑，膝盖直接抗议', 0, 1 FROM articles a JOIN users u ON u.username = 'wuhao'
+WHERE a.title = '校园夜跑打卡三十天，身体发生了什么变化' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '跑走结合这个方法好，我之前一上来就猛跑，膝盖直接抗议');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '夜跑搭子招募中，晚上九点操场见，有人一起吗', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = '校园夜跑打卡三十天，身体发生了什么变化' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '夜跑搭子招募中，晚上九点操场见，有人一起吗');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '留纸条写返回时间这个习惯应该推广，太有素质了', 0, 1 FROM articles a JOIN users u ON u.username = 'zhangwei'
+WHERE a.title = '图书馆占座那些事：我的自习室生存指南' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '留纸条写返回时间这个习惯应该推广，太有素质了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '五楼长桌区确实宝藏，我期末周都在那儿，插座管够', p.id, 1 FROM articles a JOIN users u ON u.username = 'zhaomin' JOIN comments p ON p.article_id = a.id AND p.content = '留纸条写返回时间这个习惯应该推广，太有素质了'
+WHERE a.title = '图书馆占座那些事：我的自习室生存指南' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '五楼长桌区确实宝藏，我期末周都在那儿，插座管够');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '看哭了，我们宿舍也在列清单，后山日落还没去成', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = '毕业季倒计时：和室友的最后一百天' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '看哭了，我们宿舍也在列清单，后山日落还没去成');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '学姐加油，秋招和考研都会顺利的', 0, 1 FROM articles a JOIN users u ON u.username = 'wangqiang'
+WHERE a.title = '毕业季倒计时：和室友的最后一百天' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '学姐加油，秋招和考研都会顺利的');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '错因分类这个思路太对了，我统计完发现自己一半错在计算', 0, 1 FROM articles a JOIN users u ON u.username = 'sunlei'
+WHERE a.title = '考研数学二轮复习：错题本到底怎么用' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '错因分类这个思路太对了，我统计完发现自己一半错在计算');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '计算失误真的可以靠限时练改善，坚持两周就有感觉', p.id, 1 FROM articles a JOIN users u ON u.username = 'chenjing' JOIN comments p ON p.article_id = a.id AND p.content = '错因分类这个思路太对了，我统计完发现自己一半错在计算'
+WHERE a.title = '考研数学二轮复习：错题本到底怎么用' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '计算失误真的可以靠限时练改善，坚持两周就有感觉');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '精听第一周空一半太真实了，我当时差点把耳机摔了', 0, 1 FROM articles a JOIN users u ON u.username = 'liuyang'
+WHERE a.title = '英语四六级听力精听法，亲测有效' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '精听第一周空一半太真实了，我当时差点把耳机摔了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '请问材料用真题的话，听力原文在哪里找比较全', 0, 1 FROM articles a JOIN users u ON u.username = 'wuhao'
+WHERE a.title = '英语四六级听力精听法，亲测有效' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '请问材料用真题的话，听力原文在哪里找比较全');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '按分值复习而不是按章节，这个顺序调整太关键了', 0, 1 FROM articles a JOIN users u ON u.username = 'zhaomin'
+WHERE a.title = '高数期末冲刺：两周从挂科边缘到八十五分' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '按分值复习而不是按章节，这个顺序调整太关键了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '是的，冷门章节花三天不如把定积分练熟', p.id, 1 FROM articles a JOIN users u ON u.username = 'wangqiang' JOIN comments p ON p.article_id = a.id AND p.content = '按分值复习而不是按章节，这个顺序调整太关键了'
+WHERE a.title = '高数期末冲刺：两周从挂科边缘到八十五分' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '是的，冷门章节花三天不如把定积分练熟');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '休息刷短视频真的毁状态，亲测刷完更不想学了', 0, 1 FROM articles a JOIN users u ON u.username = 'lili'
+WHERE a.title = '番茄工作法实测：专注力真的能练出来吗' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '休息刷短视频真的毁状态，亲测刷完更不想学了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '手机放另一个房间这招狠，但确实有效', 0, 1 FROM articles a JOIN users u ON u.username = 'sunlei'
+WHERE a.title = '番茄工作法实测：专注力真的能练出来吗' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '手机放另一个房间这招狠，但确实有效');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '先看骨架再精读，我读操作系统时就是这么干的，亲测有效', 0, 1 FROM articles a JOIN users u ON u.username = 'wuhao'
+WHERE a.title = '如何读一本专业书：我的三遍阅读法' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '先看骨架再精读，我读操作系统时就是这么干的，亲测有效');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '能讲出来才算懂，这句话说到点子上了', 0, 1 FROM articles a JOIN users u ON u.username = 'zhangwei'
+WHERE a.title = '如何读一本专业书：我的三遍阅读法' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '能讲出来才算懂，这句话说到点子上了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '推免占比这个坑我差点踩了，目标学校统考只招五个人', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = '考研择校避坑指南：数据比感觉更重要' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '推免占比这个坑我差点踩了，目标学校统考只招五个人');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '对，一定要看统考名额，复试线再低也没用', p.id, 1 FROM articles a JOIN users u ON u.username = 'sunlei' JOIN comments p ON p.article_id = a.id AND p.content = '推免占比这个坑我差点踩了，目标学校统考只招五个人'
+WHERE a.title = '考研择校避坑指南：数据比感觉更重要' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '对，一定要看统考名额，复试线再低也没用');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '折腾插件调配色那段笑死，我也干过这种事', 0, 1 FROM articles a JOIN users u ON u.username = 'liuyang'
+WHERE a.title = '笔记软件大横评：手写和电子到底选哪个' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '折腾插件调配色那段笑死，我也干过这种事');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '混合制方案很实在，我现在也是平板加双链笔记', 0, 1 FROM articles a JOIN users u ON u.username = 'zhaomin'
+WHERE a.title = '笔记软件大横评：手写和电子到底选哪个' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '混合制方案很实在，我现在也是平板加双链笔记');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '跨域和图片上传确实是新手两大坑，我也卡了好久', 0, 1 FROM articles a JOIN users u ON u.username = 'wuhao'
+WHERE a.title = '从零搭建个人博客：Spring Boot加Vue全记录' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '跨域和图片上传确实是新手两大坑，我也卡了好久');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '走完上线全流程之后，对前后端协作的理解完全不一样了', p.id, 1 FROM articles a JOIN users u ON u.username = 'zhangwei' JOIN comments p ON p.article_id = a.id AND p.content = '跨域和图片上传确实是新手两大坑，我也卡了好久'
+WHERE a.title = '从零搭建个人博客：Spring Boot加Vue全记录' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '走完上线全流程之后，对前后端协作的理解完全不一样了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '隐式类型转换这个坑我踩过，查了半天才发现参数类型不对', 0, 1 FROM articles a JOIN users u ON u.username = 'liuyang'
+WHERE a.title = 'MySQL索引失效的七种常见写法' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '隐式类型转换这个坑我踩过，查了半天才发现参数类型不对');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '执行计划真是好习惯，我们组现在代码评审必看', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = 'MySQL索引失效的七种常见写法' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '执行计划真是好习惯，我们组现在代码评审必看');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, 'esbuild快几十倍这个点讲得很清楚，收藏了', 0, 1 FROM articles a JOIN users u ON u.username = 'zhangwei'
+WHERE a.title = '前端工程化入门：Vite为什么这么快' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = 'esbuild快几十倍这个点讲得很清楚，收藏了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '迁移老项目确实要看插件兼容，我们组就卡在一个老插件上', p.id, 1 FROM articles a JOIN users u ON u.username = 'lili' JOIN comments p ON p.article_id = a.id AND p.content = 'esbuild快几十倍这个点讲得很清楚，收藏了'
+WHERE a.title = '前端工程化入门：Vite为什么这么快' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '迁移老项目确实要看插件兼容，我们组就卡在一个老插件上');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '所有人往主分支提交，画面感太强了，我们组第一天就冲突了', 0, 1 FROM articles a JOIN users u ON u.username = 'sunlei'
+WHERE a.title = 'Git协作规范：我们小组踩过的坑' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '所有人往主分支提交，画面感太强了，我们组第一天就冲突了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '分支命名带姓名这个小技巧能省很多沟通成本', 0, 1 FROM articles a JOIN users u ON u.username = 'wuhao'
+WHERE a.title = 'Git协作规范：我们小组踩过的坑' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '分支命名带姓名这个小技巧能省很多沟通成本');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '奶茶店的例子太形象了，面试就这么讲肯定加分', 0, 1 FROM articles a JOIN users u ON u.username = 'wangqiang'
+WHERE a.title = 'Redis缓存穿透、击穿、雪崩一次讲清' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '奶茶店的例子太形象了，面试就这么讲肯定加分');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '布隆过滤器那块可以再展开讲讲，面试官很爱追问', p.id, 1 FROM articles a JOIN users u ON u.username = 'liuyang' JOIN comments p ON p.article_id = a.id AND p.content = '奶茶店的例子太形象了，面试就这么讲肯定加分'
+WHERE a.title = 'Redis缓存穿透、击穿、雪崩一次讲清' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '布隆过滤器那块可以再展开讲讲，面试官很爱追问');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '傍晚图书馆台阶的剪影我拍过，真的出片', 0, 1 FROM articles a JOIN users u ON u.username = 'zhaomin'
+WHERE a.title = '校园摄影入门：手机也能拍出大片感' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '傍晚图书馆台阶的剪影我拍过，真的出片');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '黄金时段的光线确实怎么拍都好看，强烈推荐', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = '校园摄影入门：手机也能拍出大片感' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '黄金时段的光线确实怎么拍都好看，强烈推荐');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '湖边骑行那条路线我走过，晚霞绝美，就是回来有点累', 0, 1 FROM articles a JOIN users u ON u.username = 'sunlei'
+WHERE a.title = '周末去哪儿：学校周边三条宝藏路线' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '湖边骑行那条路线我走过，晚霞绝美，就是回来有点累');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '老街的豆腐脑是哪家，求具体位置', 0, 1 FROM articles a JOIN users u ON u.username = 'lili'
+WHERE a.title = '周末去哪儿：学校周边三条宝藏路线' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '老街的豆腐脑是哪家，求具体位置');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '久石让写代码确实静心，我循环的是天空之城', 0, 1 FROM articles a JOIN users u ON u.username = 'zhangwei'
+WHERE a.title = '宿舍歌单分享：写代码时我循环的十首歌' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '久石让写代码确实静心，我循环的是天空之城');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '专注力锚点这个说法有意思，我也要固定一个歌单', p.id, 1 FROM articles a JOIN users u ON u.username = 'wuhao' JOIN comments p ON p.article_id = a.id AND p.content = '久石让写代码确实静心，我循环的是天空之城'
+WHERE a.title = '宿舍歌单分享：写代码时我循环的十首歌' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '专注力锚点这个说法有意思，我也要固定一个歌单');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '楚门的世界在短视频时代看，细思极恐', 0, 1 FROM articles a JOIN users u ON u.username = 'liuyang'
+WHERE a.title = '经典电影补课清单：这五部值得二刷' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '楚门的世界在短视频时代看，细思极恐');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '千与千寻我刷了四遍，每次都有新感动', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = '经典电影补课清单：这五部值得二刷' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '千与千寻我刷了四遍，每次都有新感动');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '主动捡球这点太真实了，态度好的人大家都愿意带', 0, 1 FROM articles a JOIN users u ON u.username = 'wangqiang'
+WHERE a.title = '羽毛球场约球指南：新手如何融入球局' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '主动捡球这点太真实了，态度好的人大家都愿意带');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '新手场双打压力小很多，推荐社恐同学从那里开始', p.id, 1 FROM articles a JOIN users u ON u.username = 'sunlei' JOIN comments p ON p.article_id = a.id AND p.content = '主动捡球这点太真实了，态度好的人大家都愿意带'
+WHERE a.title = '羽毛球场约球指南：新手如何融入球局' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '新手场双打压力小很多，推荐社恐同学从那里开始');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '这家我吃过，泡菜真的绝，老板娘人特别好', 0, 1 FROM articles a JOIN users u ON u.username = 'lili'
+WHERE a.title = '探店记录：校门口那家开了十年的面馆' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '这家我吃过，泡菜真的绝，老板娘人特别好');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '免费加面这点太暖了，期末周就靠它续命', 0, 1 FROM articles a JOIN users u ON u.username = 'zhaomin'
+WHERE a.title = '探店记录：校门口那家开了十年的面馆' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '免费加面这点太暖了，期末周就靠它续命');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '提前批免笔试这个信息太重要了，差点就错过了', 0, 1 FROM articles a JOIN users u ON u.username = 'wuhao'
+WHERE a.title = '秋招时间线全梳理：大三暑假就要开始准备' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '提前批免笔试这个信息太重要了，差点就错过了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '投递台账一定要建，我去年就错过了一场笔试', p.id, 1 FROM articles a JOIN users u ON u.username = 'zhaomin' JOIN comments p ON p.article_id = a.id AND p.content = '提前批免笔试这个信息太重要了，差点就错过了'
+WHERE a.title = '秋招时间线全梳理：大三暑假就要开始准备' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '投递台账一定要建，我去年就错过了一场笔试');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '结果量化这条最有用，我改完之后邀约明显变多了', 0, 1 FROM articles a JOIN users u ON u.username = 'sunlei'
+WHERE a.title = '简历改了八版后，我总结的五个原则' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '结果量化这条最有用，我改完之后邀约明显变多了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '一页纸原则也重要，HR真的没时间看第二页', p.id, 1 FROM articles a JOIN users u ON u.username = 'chenjing' JOIN comments p ON p.article_id = a.id AND p.content = '结果量化这条最有用，我改完之后邀约明显变多了'
+WHERE a.title = '简历改了八版后，我总结的五个原则' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '一页纸原则也重要，HR真的没时间看第二页');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, 'HashMap连环问太可怕了，理解设计动机确实是关键', 0, 1 FROM articles a JOIN users u ON u.username = 'liuyang'
+WHERE a.title = 'Java后端面试高频题：集合与并发篇' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = 'HashMap连环问太可怕了，理解设计动机确实是关键');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '自己实现简易版这个建议好，写过一遍记得特别牢', 0, 1 FROM articles a JOIN users u ON u.username = 'wangqiang'
+WHERE a.title = 'Java后端面试高频题：集合与并发篇' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '自己实现简易版这个建议好，写过一遍记得特别牢');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '内推回复率确实高，我的实习就是学姐内推的', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = '实习投递复盘：投了六十家之后的心得' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '内推回复率确实高，我的实习就是学姐内推的');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '精选投递比海投有效，这是我最大的教训', p.id, 1 FROM articles a JOIN users u ON u.username = 'liuyang' JOIN comments p ON p.article_id = a.id AND p.content = '内推回复率确实高，我的实习就是学姐内推的'
+WHERE a.title = '实习投递复盘：投了六十家之后的心得' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '精选投递比海投有效，这是我最大的教训');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '主动cue没说话的同学，这个细节面试官真的会记下来', 0, 1 FROM articles a JOIN users u ON u.username = 'zhaomin'
+WHERE a.title = '群面无领导小组讨论，到底在考察什么' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '主动cue没说话的同学，这个细节面试官真的会记下来');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '内耗的组全军覆没太真实了，团队产出才是王道', 0, 1 FROM articles a JOIN users u ON u.username = 'wuhao'
+WHERE a.title = '群面无领导小组讨论，到底在考察什么' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '内耗的组全军覆没太真实了，团队产出才是王道');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '五险一金缴纳基数这个很多人忽略，问清楚太重要了', 0, 1 FROM articles a JOIN users u ON u.username = 'lili'
+WHERE a.title = '拿到offer之后：签三方前要确认的细节' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '五险一金缴纳基数这个很多人忽略，问清楚太重要了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '口头承诺落到书面，这条我签约时就用上了', p.id, 1 FROM articles a JOIN users u ON u.username = 'sunlei' JOIN comments p ON p.article_id = a.id AND p.content = '五险一金缴纳基数这个很多人忽略，问清楚太重要了'
+WHERE a.title = '拿到offer之后：签三方前要确认的细节' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '口头承诺落到书面，这条我签约时就用上了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '学长写得真好，大一新生看完对大学生活更期待了', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = '我的大学生活' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '学长写得真好，大一新生看完对大学生活更期待了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '欢迎来到大学，四年很快，珍惜每一天', p.id, 1 FROM articles a JOIN users u ON u.username = 'zhangwei' JOIN comments p ON p.article_id = a.id AND p.content = '学长写得真好，大一新生看完对大学生活更期待了'
+WHERE a.title = '我的大学生活' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '欢迎来到大学，四年很快，珍惜每一天');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, 'Composition API刚开始不习惯，用熟了就回不去了', 0, 1 FROM articles a JOIN users u ON u.username = 'wuhao'
+WHERE a.title = 'Vue3学习笔记' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = 'Composition API刚开始不习惯，用熟了就回不去了');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '响应式原理那块我后面会再写一篇详细拆解', p.id, 1 FROM articles a JOIN users u ON u.username = 'lili' JOIN comments p ON p.article_id = a.id AND p.content = 'Composition API刚开始不习惯，用熟了就回不去了'
+WHERE a.title = 'Vue3学习笔记' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '响应式原理那块我后面会再写一篇详细拆解');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '跟着教程搭了第一个项目，成就感拉满', 0, 1 FROM articles a JOIN users u ON u.username = 'sunlei'
+WHERE a.title = 'Java后端开发入门' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '跟着教程搭了第一个项目，成就感拉满');
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, 'Spring Boot的自动配置确实省了好多事', 0, 1 FROM articles a JOIN users u ON u.username = 'wangqiang'
+WHERE a.title = 'Java后端开发入门' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = 'Spring Boot的自动配置确实省了好多事');
+
+-- 种子文章 comment_count 与实际评论数同步（幂等，重复启动结果一致）
+UPDATE articles a SET a.comment_count = (SELECT COUNT(*) FROM comments c WHERE c.article_id = a.id) WHERE a.title IN ('宿舍改造记：把四人间住出幸福感', '食堂窗口测评：这五家我能连吃一个月', '加入社团一年后，我收获了什么', '校园夜跑打卡三十天，身体发生了什么变化', '图书馆占座那些事：我的自习室生存指南', '毕业季倒计时：和室友的最后一百天', '考研数学二轮复习：错题本到底怎么用', '英语四六级听力精听法，亲测有效', '高数期末冲刺：两周从挂科边缘到八十五分', '番茄工作法实测：专注力真的能练出来吗', '如何读一本专业书：我的三遍阅读法', '考研择校避坑指南：数据比感觉更重要', '笔记软件大横评：手写和电子到底选哪个', '从零搭建个人博客：Spring Boot加Vue全记录', 'MySQL索引失效的七种常见写法', '前端工程化入门：Vite为什么这么快', 'Git协作规范：我们小组踩过的坑', 'Redis缓存穿透、击穿、雪崩一次讲清', '校园摄影入门：手机也能拍出大片感', '周末去哪儿：学校周边三条宝藏路线', '宿舍歌单分享：写代码时我循环的十首歌', '经典电影补课清单：这五部值得二刷', '羽毛球场约球指南：新手如何融入球局', '探店记录：校门口那家开了十年的面馆', '秋招时间线全梳理：大三暑假就要开始准备', '简历改了八版后，我总结的五个原则', 'Java后端面试高频题：集合与并发篇', '实习投递复盘：投了六十家之后的心得', '群面无领导小组讨论，到底在考察什么', '拿到offer之后：签三方前要确认的细节', '我的大学生活', 'Vue3学习笔记', 'Java后端开发入门');
+
+-- 关注关系：按 username 子查询，INSERT IGNORE 幂等
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'zhangwei' WHERE u1.username = 'wangqiang';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'lili' WHERE u1.username = 'wangqiang';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'lili' WHERE u1.username = 'chenjing';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'zhaomin' WHERE u1.username = 'chenjing';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'zhangwei' WHERE u1.username = 'liuyang';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'wuhao' WHERE u1.username = 'liuyang';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'chenjing' WHERE u1.username = 'zhaomin';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'admin' WHERE u1.username = 'zhaomin';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'wangqiang' WHERE u1.username = 'sunlei';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'zhangwei' WHERE u1.username = 'sunlei';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'liuyang' WHERE u1.username = 'wuhao';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'lili' WHERE u1.username = 'wuhao';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'chenjing' WHERE u1.username = 'zhangwei';
+INSERT IGNORE INTO follows (user_id, follow_id) SELECT u1.id, u2.id FROM users u1 JOIN users u2 ON u2.username = 'zhaomin' WHERE u1.username = 'lili';

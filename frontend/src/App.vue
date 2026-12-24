@@ -160,6 +160,23 @@ a {
   color: var(--md-primary);
 }
 
+/* 移动端点击：去掉点击高亮与双击缩放干扰（manipulation 仍允许正常滚动） */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+a,
+button,
+.chip,
+.tag-chip,
+.article-card,
+.video-card,
+.feed-card,
+.notification-item,
+.bottom-nav-item {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 /* ============ 通用 MD3 组件类 ============ */
 .md-card {
   background: var(--md-surface-container-low);
@@ -237,6 +254,7 @@ a {
   align-items: center;
   gap: 6px;
   justify-content: center;
+  text-decoration: none;
 }
 .btn-primary {
   background: var(--md-primary);
@@ -268,6 +286,37 @@ a {
   color: var(--md-on-surface-variant);
   padding: 48px 20px;
   font-size: 15px;
+}
+
+/* 空状态兜底：图标 + 说明 + 入口按钮（各列表页共用） */
+.empty-state {
+  text-align: center;
+  padding: 56px 20px;
+  color: var(--md-on-surface-variant);
+}
+.empty-state-icon {
+  font-size: 44px;
+  line-height: 1.2;
+  margin-bottom: 14px;
+}
+.empty-state-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+  margin-bottom: 8px;
+}
+.empty-state-text {
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 22px;
 }
 
 .kw-mark {
@@ -312,6 +361,8 @@ a {
   flex-direction: column;
   gap: 10px;
   z-index: 999;
+  /* 容器本身（含按钮间隙）不拦截内容区点击，只有按钮可点 */
+  pointer-events: none;
 }
 
 .float-btn {
@@ -325,6 +376,7 @@ a {
   font-size: 18px;
   cursor: pointer;
   transition: transform 0.2s;
+  pointer-events: auto;
 }
 .float-btn:hover { transform: translateY(-2px); }
 
@@ -359,6 +411,8 @@ a {
     text-decoration: none;
     padding: 4px 0;
     border-radius: 999px;
+    min-height: 48px;
+    justify-content: center;
   }
   .bottom-nav-icon {
     font-size: 19px;

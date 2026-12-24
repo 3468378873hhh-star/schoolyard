@@ -45,8 +45,15 @@
     <section>
       <h2 class="section-heading">{{ activeCategoryName }}视频</h2>
       <div v-if="loading" class="empty-tip">加载中...</div>
-      <div v-else-if="!videos.length" class="empty-tip">
-        暂无视频，<a href="#" @click.prevent="goPublish">来发布第一个吧</a>
+      <div v-else-if="!videos.length" class="empty-state">
+        <div class="empty-state-icon">🎬</div>
+        <div class="empty-state-title">暂无视频</div>
+        <p class="empty-state-text">{{ activeCategory !== null ? '这个分类还没有视频，来发布第一个吧。' : '还没有人发布视频，来发布第一个吧。' }}</p>
+        <div class="empty-state-actions">
+          <button class="btn-primary" @click="goPublish">🎬 发布视频</button>
+          <button v-if="activeCategory !== null" class="btn-tonal" @click="selectCategory(null)">查看全部视频</button>
+          <router-link v-else to="/" class="btn-tonal">回首页看看</router-link>
+        </div>
       </div>
       <div v-else class="video-grid">
         <VideoCard v-for="video in videos" :key="video.id" :video="video" />

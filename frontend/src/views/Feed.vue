@@ -15,13 +15,21 @@
     </div>
 
     <div v-if="loading" class="empty-tip">加载中...</div>
-    <div v-else-if="!items.length" class="empty-tip">暂无动态，去首页或视频页逛逛吧</div>
+    <div v-else-if="!items.length" class="empty-state">
+      <div class="empty-state-icon">🌤️</div>
+      <div class="empty-state-title">暂无动态</div>
+      <p class="empty-state-text">关注的作者还没有新内容，先去首页或视频页逛逛，订阅几位创作者吧。</p>
+      <div class="empty-state-actions">
+        <router-link to="/" class="btn-primary">去首页看看</router-link>
+        <router-link to="/videos" class="btn-tonal">看视频</router-link>
+      </div>
+    </div>
     <div v-else class="feed-list">
-      <article
+      <router-link
         v-for="item in items"
         :key="`${item.kind}-${item.id}`"
+        :to="item.kind === 'video' ? `/video/${item.id}` : `/article/${item.id}`"
         class="feed-card"
-        @click="goItem(item)"
       >
         <div
           v-if="item.kind === 'video'"
@@ -45,7 +53,7 @@
           <span class="kind-badge">文章</span>
         </div>
         <div class="feed-info">
-          <div class="feed-author" @click.stop="goChannel(item)">
+          <div class="feed-author" @click.stop.prevent="goChannel(item)">
             <UserAvatar :avatar="item.authorAvatar" :name="item.authorName" :size="28" />
             <span class="feed-author-name">{{ item.authorName || '校园创作者' }}</span>
             <span class="feed-time">{{ formatTime(item.createdAt) }}</span>
@@ -58,7 +66,7 @@
             <span>💬 {{ formatCount(item.commentCount) }}</span>
           </div>
         </div>
-      </article>
+      </router-link>
     </div>
 
     <div v-if="hasMore" class="load-more">
@@ -113,10 +121,6 @@ const loadFeed = async (page = 1) => {
 
 const loadMore = () => loadFeed(currentPage.value + 1)
 
-const goItem = (item) => {
-  router.push(item.kind === 'video' ? `/video/${item.id}` : `/article/${item.id}`)
-}
-
 const goChannel = (item) => {
   if (item.authorId) router.push(`/channel/${item.authorId}`)
 }
@@ -154,6 +158,14 @@ onMounted(() => loadFeed(1))
   padding: 16px;
   cursor: pointer;
   transition: transform 0.2s, box-shadow 0.2s;
+  text-decoration: none;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.feed-cover,
+.feed-cover-img {
+  pointer-events: none;
 }
 .feed-card:hover {
   transform: translateY(-2px);

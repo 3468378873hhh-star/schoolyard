@@ -23,7 +23,15 @@
     </div>
 
     <div v-if="loading" class="empty-tip">加载中...</div>
-    <div v-else-if="!notifications.length" class="empty-tip">暂无通知</div>
+    <div v-else-if="!notifications.length" class="empty-state">
+      <div class="empty-state-icon">🔕</div>
+      <div class="empty-state-title">暂无通知</div>
+      <p class="empty-state-text">{{ activeType ? '这个分类下还没有通知，看看全部通知吧。' : '有新的评论、点赞、关注或订阅更新时，会出现在这里。' }}</p>
+      <div class="empty-state-actions">
+        <button v-if="activeType" class="btn-primary" @click="selectTab('')">查看全部通知</button>
+        <router-link to="/" class="btn-tonal">去首页看看</router-link>
+      </div>
+    </div>
     <div v-else class="notification-list">
       <article
         v-for="item in notifications"
