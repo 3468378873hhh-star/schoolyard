@@ -87,6 +87,10 @@ public class Video {
     @TableField(exist = false)
     private Boolean subscribed = false;
 
+    /** 搜索相关性得分（SearchController 填充，不对应 videos 列） */
+    @TableField(exist = false)
+    private Double score;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getTitle() { return title; }
@@ -137,4 +141,6 @@ public class Video {
     public void setFavorited(Boolean favorited) { this.favorited = favorited; }
     public Boolean getSubscribed() { return subscribed; }
     public void setSubscribed(Boolean subscribed) { this.subscribed = subscribed; }
+    public Double getScore() { return score; }
+    public void setScore(Double score) { this.score = score; }
 }

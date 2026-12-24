@@ -67,6 +67,7 @@ public class SmartController {
         body.put("success", true);
         body.put("data", articles);
         body.put("reasons", result.get("reasons"));
+        body.put("scores", result.get("scores"));
         return ResponseEntity.ok(body);
     }
 

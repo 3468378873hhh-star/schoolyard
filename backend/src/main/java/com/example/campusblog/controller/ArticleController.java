@@ -126,11 +126,16 @@ public class ArticleController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id,
+                                                       @RequestParam(required = false) Long userId) {
         Map<String, Object> result = new HashMap<>();
         Article article = articleService.findByIdWithView(id);
 
         if (article != null) {
+            // 记录浏览行为（v2.1.0）：供推荐画像与已读降权使用，旁路不影响详情
+            if (userId != null) {
+                behaviorService.record(userId, "view", "article", id);
+            }
             result.put("success", true);
             result.put("data", article);
         } else {

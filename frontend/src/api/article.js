@@ -13,8 +13,8 @@ export const likeArticle = (id) => {
   return request.post(`/article/${id}/like`)
 }
 
-export const getArticleById = (id) => {
-  return request.get(`/article/${id}`)
+export const getArticleById = (id, userId) => {
+  return request.get(`/article/${id}`, { params: userId ? { userId } : {} })
 }
 
 export const createArticle = (data) => {

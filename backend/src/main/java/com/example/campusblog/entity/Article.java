@@ -31,6 +31,14 @@ public class Article {
     /** 作者头像（关联 users 表填充，不对应 articles 列） */
     @TableField(exist = false)
     private String authorAvatar;
+
+    /** 推荐/搜索相关性得分（SmartService/SearchController 填充，不对应 articles 列） */
+    @TableField(exist = false)
+    private Double score;
+
+    /** 推荐理由（SmartService 填充，不对应 articles 列） */
+    @TableField(exist = false)
+    private String reason;
     
     @TableField("cover_image")
     private String coverImage;
@@ -114,6 +122,22 @@ public class Article {
 
     public void setAuthorAvatar(String authorAvatar) {
         this.authorAvatar = authorAvatar;
+    }
+
+    public Double getScore() {
+        return score;
+    }
+
+    public void setScore(Double score) {
+        this.score = score;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public void setReason(String reason) {
+        this.reason = reason;
     }
 
     public String getCoverImage() {

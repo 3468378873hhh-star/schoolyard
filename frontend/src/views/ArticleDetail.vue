@@ -190,7 +190,7 @@ const loadArticle = async (id) => {
   summaryData.value = null
   sentimentData.value = null
   try {
-    const res = await getArticleById(id)
+    const res = await getArticleById(id, currentUser.value?.id)
     if (res.success && res.data) {
       article.value = res.data
       likeCount.value = res.data.likeCount || 0

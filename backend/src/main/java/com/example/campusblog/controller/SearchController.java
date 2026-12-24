@@ -8,7 +8,9 @@ import com.example.campusblog.mapper.VideoMapper;
 import com.example.campusblog.service.ArticleService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.VideoService;
+import com.example.campusblog.util.Pinyin;
 import com.example.campusblog.util.Responses;
+import com.example.campusblog.util.TextTokens;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -26,12 +29,23 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 搜索中心（v2.0.0 新增）：文章+视频统一搜索（多关键词、相关性排序）、
- * 搜索建议、热门搜索词。数据量小，相关性在内存打分。
+ * 搜索中心（v2.1.0 算法升级）：文章+视频统一搜索。
+ *  - 相关性：BM25（k1=1.2, b=0.75），文档 = 标题（词频 x3）+ 摘要/简介（x2）
+ *    + 标签（x2）+ 正文（x1）；分词为中文 2-gram + 英文单词，多关键词求和。
+ *  - 拼音：纯字母关键词额外做拼音首字母/全拼片段匹配标题与标签
+ *    （如 xy=校园、xx=学习、xiao=校…），命中加分并可单独召回。
+ *  - sort=latest/hot/likes 保持原有排序（过滤条件同相关性）。
+ * 返回结构与 v2.0.0 一致：data{articles,videos,total}，文章/视频另附 score。
  */
 @RestController
 @RequestMapping("/api/search")
 public class SearchController {
+
+    private static final double BM25_K1 = 1.2;
+    private static final double BM25_B = 0.75;
+    /** 拼音命中标题/标签的加分（与 BM25 分数量级对齐） */
+    private static final double PINYIN_TITLE_BONUS = 2.0;
+    private static final double PINYIN_TAG_BONUS = 1.5;
 
     private final ArticleMapper articleMapper;
     private final VideoMapper videoMapper;
@@ -51,6 +65,11 @@ public class SearchController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    /** 一篇待打分文档：加权词频 + 文档长度（加权词数）+ 拼音匹配文本 */
+    private record Doc(Map<String, Double> tf, double length,
+                       String title, List<String> tags, String rawText) {
+    }
+
     @GetMapping
     public ResponseEntity<Map<String, Object>> search(
             @RequestParam(required = false) String keyword,
@@ -62,6 +81,11 @@ public class SearchController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
         List<String> words = splitWords(keyword);
+        // 查询词项：每个关键词分词（中文 2-gram + 英文单词）后去重
+        Set<String> queryTerms = new LinkedHashSet<>();
+        for (String w : words) {
+            queryTerms.addAll(TextTokens.tokenize(w, null));
+        }
 
         // 记录搜索日志与行为（旁路，失败不影响搜索）
         if (keyword != null && !keyword.isBlank()) {
@@ -76,7 +100,6 @@ public class SearchController {
 
         List<Article> articles = new ArrayList<>();
         List<Video> videos = new ArrayList<>();
-
         if (!"video".equals(type)) {
             LambdaQueryWrapper<Article> aw = new LambdaQueryWrapper<Article>()
                     .eq(Article::getStatus, 1)
@@ -91,10 +114,7 @@ public class SearchController {
                     aw.in(Article::getId, ids);
                 }
             }
-            articles = articleMapper.selectList(aw).stream()
-                    .filter(a -> words.isEmpty() || score(words, a.getTitle(), a.getSummary(), a.getContent()) > 0)
-                    .collect(Collectors.toList());
-            sortArticles(articles, words, sort);
+            articles = articleMapper.selectList(aw);
         }
         if (!"article".equals(type)) {
             LambdaQueryWrapper<Video> vw = new LambdaQueryWrapper<Video>()
@@ -110,11 +130,50 @@ public class SearchController {
                     vw.in(Video::getId, ids);
                 }
             }
-            videos = videoMapper.selectList(vw).stream()
-                    .filter(v -> words.isEmpty() || score(words, v.getTitle(), v.getDescription(), null) > 0)
-                    .collect(Collectors.toList());
-            sortVideos(videos, words, sort);
+            videos = videoMapper.selectList(vw);
         }
+
+        // 构建文档并统一计算 IDF（文章+视频同一语料）
+        Map<Long, List<String>> articleTags = loadTags("article_tags", "article_id",
+                articles.stream().map(Article::getId).collect(Collectors.toList()));
+        Map<Long, List<String>> videoTags = loadTags("video_tags", "video_id",
+                videos.stream().map(Video::getId).collect(Collectors.toList()));
+        Map<Long, Doc> articleDocs = new HashMap<>();
+        for (Article a : articles) {
+            articleDocs.put(a.getId(), buildDoc(a.getTitle(), a.getSummary(),
+                    TextTokens.stripHtml(a.getContent()),
+                    articleTags.getOrDefault(a.getId(), List.of())));
+        }
+        Map<Long, Doc> videoDocs = new HashMap<>();
+        for (Video v : videos) {
+            videoDocs.put(v.getId(), buildDoc(v.getTitle(), v.getDescription(), null,
+                    videoTags.getOrDefault(v.getId(), List.of())));
+        }
+        List<Doc> corpus = new ArrayList<>();
+        corpus.addAll(articleDocs.values());
+        corpus.addAll(videoDocs.values());
+        Map<String, Double> idf = computeIdf(corpus, queryTerms);
+        double avgdl = corpus.isEmpty() ? 1
+                : corpus.stream().mapToDouble(Doc::length).average().orElse(1);
+
+        // 打分过滤：BM25 > 0 或拼音命中或原文子串命中（单字/短语兜底）
+        Map<Long, Double> articleScores = new HashMap<>();
+        articles = articles.stream().filter(a -> {
+            double s = relevance(words, queryTerms, articleDocs.get(a.getId()), idf, avgdl);
+            articleScores.put(a.getId(), s);
+            return words.isEmpty() || s > 0;
+        }).collect(Collectors.toList());
+        Map<Long, Double> videoScores = new HashMap<>();
+        videos = videos.stream().filter(v -> {
+            double s = relevance(words, queryTerms, videoDocs.get(v.getId()), idf, avgdl);
+            videoScores.put(v.getId(), s);
+            return words.isEmpty() || s > 0;
+        }).collect(Collectors.toList());
+        articles.forEach(a -> a.setScore(round4(articleScores.getOrDefault(a.getId(), 0.0))));
+        videos.forEach(v -> v.setScore(round4(videoScores.getOrDefault(v.getId(), 0.0))));
+
+        sortArticles(articles, articleScores, sort);
+        sortVideos(videos, videoScores, sort);
 
         int total = articles.size() + videos.size();
         List<Article> pageArticles = slice(articles, page, size);
@@ -135,13 +194,14 @@ public class SearchController {
         return ResponseEntity.ok(body);
     }
 
-    /** 搜索建议：匹配文章/视频标题与标签名，最多 8 条 */
+    /** 搜索建议：匹配文章/视频标题与标签名（支持拼音首字母/全拼），最多 8 条 */
     @GetMapping("/suggest")
     public ResponseEntity<Map<String, Object>> suggest(@RequestParam(required = false) String q) {
         if (q == null || q.isBlank()) {
             return Responses.ok(List.of());
         }
-        String like = "%" + q.trim() + "%";
+        String query = q.trim();
+        String like = "%" + query + "%";
         Set<String> suggestions = new LinkedHashSet<>();
         suggestions.addAll(jdbcTemplate.queryForList(
                 "SELECT title FROM articles WHERE status = 1 AND title LIKE ? ORDER BY view_count DESC LIMIT 8",
@@ -152,6 +212,26 @@ public class SearchController {
         suggestions.addAll(jdbcTemplate.queryForList(
                 "SELECT name FROM tags WHERE status = 1 AND name LIKE ? LIMIT 8",
                 String.class, like));
+        if (Pinyin.isPinyinQuery(query) && suggestions.size() < 8) {
+            // 拼音首字母/全拼匹配：取热门标题与全部标签在内存匹配
+            List<String> candidates = new ArrayList<>();
+            candidates.addAll(jdbcTemplate.queryForList(
+                    "SELECT title FROM articles WHERE status = 1 ORDER BY view_count DESC LIMIT 200",
+                    String.class));
+            candidates.addAll(jdbcTemplate.queryForList(
+                    "SELECT title FROM videos WHERE status = 1 ORDER BY view_count DESC LIMIT 200",
+                    String.class));
+            candidates.addAll(jdbcTemplate.queryForList(
+                    "SELECT name FROM tags WHERE status = 1 LIMIT 200", String.class));
+            for (String candidate : candidates) {
+                if (suggestions.size() >= 8) {
+                    break;
+                }
+                if (Pinyin.matchScore(query, candidate) > 0) {
+                    suggestions.add(candidate);
+                }
+            }
+        }
         return Responses.ok(suggestions.stream().limit(8).collect(Collectors.toList()));
     }
 
@@ -167,8 +247,10 @@ public class SearchController {
         List<Map<String, Object>> data = new ArrayList<>();
         for (Map<String, Object> row : rows) {
             Map<String, Object> item = new LinkedHashMap<>();
-            item.put("keyword", row.get("keyword"));
-            item.put("count", ((Number) row.get("count")).longValue());
+            Object keyword = row.get("keyword") != null ? row.get("keyword") : row.get("KEYWORD");
+            Object count = row.get("count") != null ? row.get("count") : row.get("COUNT");
+            item.put("keyword", keyword);
+            item.put("count", ((Number) count).longValue());
             data.add(item);
         }
         if (data.isEmpty()) {
@@ -182,6 +264,105 @@ public class SearchController {
         return Responses.ok(data);
     }
 
+    // ---- BM25 ----
+
+    private Doc buildDoc(String title, String summary, String content, List<String> tags) {
+        Map<String, Double> tf = new HashMap<>();
+        TextTokens.addTermFreq(tf, title, 3.0, null);      // 标题词频 x3
+        TextTokens.addTermFreq(tf, summary, 2.0, null);    // 摘要/简介 x2
+        for (String tag : tags) {
+            TextTokens.addTermFreq(tf, tag, 2.0, null);    // 标签 x2
+        }
+        TextTokens.addTermFreq(tf, content, 1.0, null);    // 正文 x1
+        double length = tf.values().stream().mapToDouble(Double::doubleValue).sum();
+        String rawText = ((title == null ? "" : title) + " "
+                + (summary == null ? "" : summary) + " "
+                + String.join(" ", tags) + " "
+                + (content == null ? "" : content)).toLowerCase();
+        return new Doc(tf, Math.max(1, length), title == null ? "" : title, tags, rawText);
+    }
+
+    /** IDF = ln(1 + (N - df + 0.5) / (df + 0.5))，恒为正，避免负分 */
+    private Map<String, Double> computeIdf(List<Doc> corpus, Set<String> queryTerms) {
+        Map<String, Double> idf = new HashMap<>();
+        int n = corpus.size();
+        for (String term : queryTerms) {
+            long df = corpus.stream().filter(d -> d.tf().containsKey(term)).count();
+            idf.put(term, Math.log(1 + (n - df + 0.5) / (df + 0.5)));
+        }
+        return idf;
+    }
+
+    /**
+     * 相关性总分 = BM25 + 拼音加分；原文子串命中但 BM25 为 0 时给兜底分
+     * （如单字查询、2-gram 切不开的短语），保证召回不低于旧版子串搜索。
+     */
+    private double relevance(List<String> words, Set<String> queryTerms, Doc doc,
+                             Map<String, Double> idf, double avgdl) {
+        if (words.isEmpty() || doc == null) {
+            return 0;
+        }
+        double score = 0;
+        for (String term : queryTerms) {
+            double tf = doc.tf().getOrDefault(term, 0.0);
+            if (tf <= 0) {
+                continue;
+            }
+            double norm = 1 - BM25_B + BM25_B * doc.length() / Math.max(1, avgdl);
+            score += idf.getOrDefault(term, 0.0) * tf * (BM25_K1 + 1) / (tf + BM25_K1 * norm);
+        }
+        for (String word : words) {
+            if (Pinyin.isPinyinQuery(word)) {
+                score += Pinyin.matchScore(word, doc.title()) * PINYIN_TITLE_BONUS;
+                double bestTag = 0;
+                for (String tag : doc.tags()) {
+                    bestTag = Math.max(bestTag, Pinyin.matchScore(word, tag));
+                }
+                score += bestTag * PINYIN_TAG_BONUS;
+            }
+        }
+        if (score <= 0) {
+            for (String word : words) {
+                if (doc.rawText().contains(word.toLowerCase())) {
+                    score = 0.1;
+                    break;
+                }
+            }
+        }
+        return score;
+    }
+
+    private Map<Long, List<String>> loadTags(String table, String fkColumn, List<Long> ids) {
+        Map<Long, List<String>> map = new HashMap<>();
+        if (ids.isEmpty()) {
+            return map;
+        }
+        // 表名/列名只来自内部常量调用，不接受外部输入拼接
+        for (int from = 0; from < ids.size(); from += 200) {
+            List<Long> batch = ids.subList(from, Math.min(from + 200, ids.size()));
+            String placeholders = String.join(",",
+                    java.util.Collections.nCopies(batch.size(), "?"));
+            try {
+                List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                        "SELECT x." + fkColumn + " AS owner_id, t.name AS name FROM " + table
+                                + " x JOIN tags t ON t.id = x.tag_id WHERE x." + fkColumn
+                                + " IN (" + placeholders + ")",
+                        batch.toArray());
+                for (Map<String, Object> row : rows) {
+                    Object owner = row.get("owner_id") != null ? row.get("owner_id") : row.get("OWNER_ID");
+                    Object name = row.get("name") != null ? row.get("name") : row.get("NAME");
+                    if (owner instanceof Number num && name != null) {
+                        map.computeIfAbsent(num.longValue(), k -> new ArrayList<>())
+                                .add(String.valueOf(name));
+                    }
+                }
+            } catch (Exception ignored) {
+                // 标签表异常时降级为无标签搜索
+            }
+        }
+        return map;
+    }
+
     private List<String> splitWords(String keyword) {
         if (keyword == null || keyword.isBlank()) {
             return List.of();
@@ -189,25 +370,7 @@ public class SearchController {
         return List.of(keyword.trim().split("\\s+"));
     }
 
-    /** 相关性打分：标题命中权重最高，其次摘要/简介，最后正文 */
-    private int score(List<String> words, String title, String summary, String content) {
-        int score = 0;
-        for (String w : words) {
-            String lw = w.toLowerCase();
-            if (title != null && title.toLowerCase().contains(lw)) {
-                score += 10;
-            }
-            if (summary != null && summary.toLowerCase().contains(lw)) {
-                score += 5;
-            }
-            if (content != null && content.toLowerCase().contains(lw)) {
-                score += 2;
-            }
-        }
-        return score;
-    }
-
-    private void sortArticles(List<Article> articles, List<String> words, String sort) {
+    private void sortArticles(List<Article> articles, Map<Long, Double> scores, String sort) {
         switch (sort == null ? "relevance" : sort) {
             case "latest" -> articles.sort(Comparator.comparing(Article::getCreatedAt,
                     Comparator.nullsLast(Comparator.naturalOrder())).reversed());
@@ -215,12 +378,14 @@ public class SearchController {
                     (Article a) -> nz(a.getViewCount()) + nz(a.getLikeCount()) * 5).reversed());
             case "likes" -> articles.sort(Comparator.comparingInt(
                     (Article a) -> nz(a.getLikeCount())).reversed());
-            default -> articles.sort(Comparator.comparingInt(
-                    (Article a) -> score(words, a.getTitle(), a.getSummary(), a.getContent())).reversed());
+            default -> articles.sort(Comparator
+                    .comparingDouble((Article a) -> scores.getOrDefault(a.getId(), 0.0)).reversed()
+                    .thenComparing(Comparator.comparingInt(
+                            (Article a) -> nz(a.getViewCount()) + nz(a.getLikeCount()) * 5).reversed()));
         }
     }
 
-    private void sortVideos(List<Video> videos, List<String> words, String sort) {
+    private void sortVideos(List<Video> videos, Map<Long, Double> scores, String sort) {
         switch (sort == null ? "relevance" : sort) {
             case "latest" -> videos.sort(Comparator.comparing(Video::getCreatedAt,
                     Comparator.nullsLast(Comparator.naturalOrder())).reversed());
@@ -228,8 +393,10 @@ public class SearchController {
                     (Video v) -> nz(v.getViewCount()) + nz(v.getLikeCount()) * 5).reversed());
             case "likes" -> videos.sort(Comparator.comparingInt(
                     (Video v) -> nz(v.getLikeCount())).reversed());
-            default -> videos.sort(Comparator.comparingInt(
-                    (Video v) -> score(words, v.getTitle(), v.getDescription(), null)).reversed());
+            default -> videos.sort(Comparator
+                    .comparingDouble((Video v) -> scores.getOrDefault(v.getId(), 0.0)).reversed()
+                    .thenComparing(Comparator.comparingInt(
+                            (Video v) -> nz(v.getViewCount()) + nz(v.getLikeCount()) * 5).reversed()));
         }
     }
 
@@ -237,6 +404,10 @@ public class SearchController {
         int from = Math.min(Math.max(0, (page - 1) * size), list.size());
         int to = Math.min(from + Math.max(1, size), list.size());
         return new ArrayList<>(list.subList(from, to));
+    }
+
+    private double round4(double v) {
+        return Math.round(v * 10000.0) / 10000.0;
     }
 
     private int nz(Integer v) {
