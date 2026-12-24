@@ -1,10 +1,10 @@
 {
   "name": "campus-blog-frontend",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/gen-og-cover.mjs && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit"
   },

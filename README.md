@@ -1,4 +1,4 @@
-# 校园博客系统 v2.2.0
+# 校园博客系统 v2.2.1
 
 ## 项目简介
 
@@ -23,7 +23,7 @@
 ## 项目结构
 
 ```
-campus-blog-v2.2.0/
+campus-blog-v2.2.1/
 ├── backend/                 # 后端Spring Boot项目
 │   ├── src/
 │   │   ├── main/
@@ -106,7 +106,7 @@ campus-blog-v2.2.0/
 - ✅ 评论管理
 - ✅ 用户管理
 
-### v2.2.0 新功能（移植自在线空间版 v1.6.0）
+### v2.2.1 新功能（移植自在线空间版 v1.6.0）
 - ✅ 视频板块（YouTube 风格）：视频列表、Shorts 横滑、详情嵌入播放（B站/YouTube/MP4 直链）、发布视频链接解析、点赞/收藏/分享/嵌套评论/相关推荐/订阅作者、频道页
 - ✅ 社交动态流（关注作者新文章/新视频，游客发现流）与消息通知（评论/回复/点赞/收藏/关注/订阅更新，铃铛未读、分类、批量已读、点击跳转）
 - ✅ 文章收藏与点赞切换、嵌套评论回复
@@ -116,13 +116,13 @@ campus-blog-v2.2.0/
 - ✅ Material Design 3 视觉：浅紫色系+深色模式、毛玻璃顶栏胶囊导航、首页 Hero、大圆角卡片、移动端底部导航
 - ✅ 数据库新增 videos/video_comments/video_likes/video_favorites/video_tags/article_likes/article_favorites/notifications/behavior_events/search_logs 表，种子数据全幂等（含 8 个开放许可示例视频）
 
-### v2.2.0 算法优化（全部本地算法）
+### v2.2.1 算法优化（全部本地算法）
 - ✅ 推荐：兴趣画像向量（标签/分类权重+余弦相似度）、行为时间衰减（半衰期 14 天）、已读降权、轻量协同过滤（共现点赞/收藏）、冷启动热门、探索位防信息茧房、推荐理由
 - ✅ 摘要：TextRank 句子图 + MMR 去重选句，TextRank 词图关键词
 - ✅ 情感：110/108 词词典 + 否定词翻转 + 程度副词加权 + 表情符号权重
 - ✅ 搜索：BM25 排序（标题加权）、多关键词、拼音首字母/全拼匹配（内置 887 常用字映射）
 
-### v2.2.0 工程与性能优化
+### v2.2.1 工程与性能优化
 - ✅ 后端本地 TTL 缓存（热门/分类/标签/标签云/搜索热门，写操作失效，JSON 副本防污染）
 - ✅ 接口限流（令牌桶按 IP 分组：登录 10/分钟、写 30/分钟、读 300/分钟，超限 429）
 - ✅ 数据库 14 个常用查询索引（启动时幂等创建）；Hikari 连接池与 JVM 参数针对 512MB 免费档调优（SerialGC）
@@ -232,7 +232,7 @@ npm run dev
 ### 评论接口
 - `GET /api/comment/article/{id}` - 获取文章评论
 
-### v2.2.0 新增接口
+### v2.2.1 新增接口
 - `GET /api/video/list`、`GET /api/video/{id}`、`POST /api/video`、`POST /api/video/{id}/like|favorite|share`、`GET /api/video/{id}/related`、`GET/POST /api/video/{id}/comments`、`GET /api/video/author/{authorId}` - 视频板块
 - `GET /api/feed?userId=` - 社交动态流；`GET /api/notification?userId=`、`/unread-count`、`POST /api/notification/read` - 消息通知
 - `POST /api/article/{id}/favorite`、`GET /api/article/{id}/state`、`GET /api/user/{id}/favorites|favorite-videos`、`GET /api/channel/{userId}` - 收藏与频道
@@ -268,7 +268,7 @@ server: {
 
 ## 项目版本
 
-- **版本号**: v2.2.0
+- **版本号**: v2.2.1
 - **发布日期**: 2026-12-24
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)
 - **开发者**: 校园博客开发团队

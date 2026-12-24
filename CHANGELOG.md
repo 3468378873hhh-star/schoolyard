@@ -1,5 +1,10 @@
 # 变更记录
 
+## v2.2.1（2026-12-24）
+
+- 分享链接预览：index.html 增加 Open Graph / Twitter Card 元信息、description、theme-color 与 SVG favicon，新增 1200×630 分享封面图 og-cover.png，解决分享到他人处显示占位图的问题。
+- 版本号统一更新为 2.2.1。
+
 ## v2.2.0（2026-12-24）
 
 工程与性能优化，不整栈重写、不引入新外部服务。
