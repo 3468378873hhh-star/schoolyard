@@ -1,5 +1,8 @@
 # 校园博客系统 v2.5.0
 
+> 📜 版本时间轴：每一版源码与对应 commit 见 [docs/VERSIONS.md](docs/VERSIONS.md)，
+> 提交历史：https://github.com/3468378873hhh-star/schoolyard/commits/main
+
 ## 项目简介
 
 校园博客系统是一个功能完善的校园内容分享平台，采用前后端分离架构，使用 Vue 3 + Spring Boot 开发。
