@@ -1,0 +1,274 @@
+<template>
+  <div class="notifications-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">🔔 通知</h1>
+        <p class="page-subtitle">评论、点赞、关注与订阅更新都在这里</p>
+      </div>
+      <button class="btn-tonal" :disabled="markingAll || !hasUnread" @click="markAllRead">
+        {{ markingAll ? '处理中...' : '全部已读' }}
+      </button>
+    </div>
+
+    <div class="chip-row tabs-row">
+      <button
+        v-for="tab in tabs"
+        :key="tab.value"
+        class="chip"
+        :class="{ active: activeType === tab.value }"
+        @click="selectTab(tab.value)"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
+
+    <div v-if="loading" class="empty-tip">加载中...</div>
+    <div v-else-if="!notifications.length" class="empty-tip">暂无通知</div>
+    <div v-else class="notification-list">
+      <article
+        v-for="item in notifications"
+        :key="item.id"
+        class="notification-item"
+        :class="{ unread: !item.isRead }"
+        @click="openNotification(item)"
+      >
+        <span class="notification-icon">{{ typeIcon(item.type) }}</span>
+        <div class="notification-main">
+          <div class="notification-title">
+            <span v-if="item.actorName" class="actor-name">{{ item.actorName }}</span>
+            {{ item.title }}
+          </div>
+          <p v-if="item.content" class="notification-content">{{ item.content }}</p>
+          <div class="notification-time">{{ formatTime(item.createdAt) }}</div>
+        </div>
+        <span v-if="!item.isRead" class="unread-dot"></span>
+      </article>
+    </div>
+
+    <el-pagination
+      v-if="total > pageSize"
+      class="list-pagination"
+      background
+      layout="prev, pager, next, total"
+      :total="total"
+      :page-size="pageSize"
+      :current-page="currentPage"
+      @current-change="handlePageChange"
+    />
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { getNotifications, markNotificationsRead } from '../api/social'
+import { getCurrentUser, formatTime } from '../utils'
+
+const router = useRouter()
+const currentUser = ref(getCurrentUser())
+const notifications = ref([])
+const loading = ref(true)
+const markingAll = ref(false)
+const activeType = ref('')
+const currentPage = ref(1)
+const pageSize = ref(15)
+const total = ref(0)
+
+const tabs = [
+  { value: '', label: '全部' },
+  { value: 'comment', label: '评论' },
+  { value: 'reply', label: '回复' },
+  { value: 'interaction', label: '点赞收藏' },
+  { value: 'follow', label: '关注' },
+  { value: 'update', label: '订阅更新' }
+]
+
+const hasUnread = computed(() => notifications.value.some((n) => !n.isRead))
+
+const typeIcon = (type) => {
+  const icons = {
+    comment: '💬',
+    reply: '↩️',
+    like: '❤️',
+    favorite: '⭐',
+    interaction: '❤️',
+    follow: '👥',
+    update: '🆕',
+    article: '📝',
+    video: '🎬'
+  }
+  return icons[type] || '🔔'
+}
+
+const loadNotifications = async () => {
+  if (!currentUser.value) return
+  loading.value = true
+  try {
+    const params = { userId: currentUser.value.id, page: currentPage.value, size: pageSize.value }
+    if (activeType.value) params.type = activeType.value
+    const res = await getNotifications(params)
+    if (res.success) {
+      notifications.value = res.data || []
+      total.value = res.total ?? notifications.value.length
+    }
+  } catch (err) {
+    console.error('加载通知失败:', err)
+  } finally {
+    loading.value = false
+  }
+}
+
+const selectTab = (value) => {
+  activeType.value = value
+  currentPage.value = 1
+  loadNotifications()
+}
+
+const handlePageChange = (page) => {
+  currentPage.value = page
+  loadNotifications()
+}
+
+const markRead = async (ids) => {
+  try {
+    await markNotificationsRead({ userId: currentUser.value.id, ids })
+  } catch (err) {
+    console.error('标记已读失败:', err)
+  }
+}
+
+const openNotification = async (item) => {
+  if (!item.isRead) {
+    item.isRead = 1
+    await markRead([item.id])
+  }
+  if (item.targetType === 'article' && item.targetId) {
+    router.push(`/article/${item.targetId}`)
+  } else if (item.targetType === 'video' && item.targetId) {
+    router.push(`/video/${item.targetId}`)
+  } else if (item.targetType === 'user' && item.targetId) {
+    router.push(`/channel/${item.targetId}`)
+  } else if (item.actorId) {
+    router.push(`/channel/${item.actorId}`)
+  }
+}
+
+const markAllRead = async () => {
+  markingAll.value = true
+  try {
+    const res = await markNotificationsRead({ userId: currentUser.value.id, all: true })
+    if (res.success) {
+      notifications.value.forEach((n) => { n.isRead = 1 })
+      ElMessage.success('已全部标记为已读')
+    } else {
+      ElMessage.error(res.message || '操作失败')
+    }
+  } catch {
+    ElMessage.error('操作失败，请稍后再试')
+  } finally {
+    markingAll.value = false
+  }
+}
+
+onMounted(() => {
+  if (!currentUser.value) {
+    ElMessage.warning('请先登录后查看通知')
+    router.push('/login')
+    return
+  }
+  loadNotifications()
+})
+</script>
+
+<style scoped>
+.notifications-page {
+  max-width: 800px;
+  margin: 0 auto;
+}
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.tabs-row {
+  margin-bottom: 20px;
+}
+.notification-list {
+  display: grid;
+  gap: 12px;
+}
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: var(--md-surface-container-low);
+  border-radius: var(--md-radius-lg);
+  padding: 16px 18px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+.notification-item:hover {
+  background: var(--md-surface-container);
+  transform: translateY(-1px);
+}
+.notification-item.unread {
+  background: var(--md-primary-container);
+}
+.notification-item.unread:hover {
+  background: var(--md-secondary-container);
+}
+.notification-icon {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--md-surface-container-lowest);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+}
+.notification-main {
+  flex: 1;
+  min-width: 0;
+}
+.notification-title {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--md-on-surface);
+}
+.actor-name {
+  font-weight: 700;
+  margin-right: 4px;
+}
+.notification-content {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--md-on-surface-variant);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.notification-time {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.unread-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--md-error);
+  margin-top: 8px;
+}
+.list-pagination {
+  margin-top: 26px;
+  justify-content: center;
+}
+</style>

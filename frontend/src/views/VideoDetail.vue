@@ -1,0 +1,521 @@
+<template>
+  <div class="video-detail-page">
+    <div v-if="loading" class="empty-tip">加载中...</div>
+    <div v-else-if="!video" class="empty-tip">视频不存在或已被删除，<router-link to="/videos">返回视频列表</router-link></div>
+    <div v-else class="detail-layout">
+      <div class="detail-main">
+        <!-- 播放器 -->
+        <div class="player-wrap" :class="{ short: isShort }">
+          <video
+            v-if="video.sourceType === 'mp4'"
+            class="player"
+            :src="video.url"
+            controls
+            playsinline
+            preload="metadata"
+          ></video>
+          <iframe
+            v-else-if="video.embedUrl"
+            class="player"
+            :src="video.embedUrl"
+            frameborder="0"
+            allowfullscreen
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            referrerpolicy="no-referrer-when-downgrade"
+          ></iframe>
+          <div v-else class="player player-fallback" :style="gradientStyle(video.coverGradient, video.id)">
+            <a v-if="video.url" :href="video.url" target="_blank" rel="noopener" class="fallback-link">▶ 前往原站观看</a>
+            <span v-else>暂无可播放的视频源</span>
+          </div>
+        </div>
+
+        <h1 class="video-title">{{ video.title }}</h1>
+
+        <!-- 作者行 + 操作按钮 -->
+        <div class="author-row">
+          <div class="author-info" @click="goChannel">
+            <UserAvatar :avatar="video.authorAvatar" :name="video.authorName" :size="44" />
+            <div>
+              <div class="author-name">{{ video.authorName || '校园创作者' }}</div>
+              <div class="author-sub">{{ formatCount(video.viewCount) }} 次观看 · {{ formatTime(video.createdAt) }}</div>
+            </div>
+          </div>
+          <div class="author-actions">
+            <button
+              v-if="!isOwnVideo"
+              class="btn-primary small subscribe-btn"
+              :class="{ subscribed }"
+              :disabled="followLoading"
+              @click="toggleSubscribe"
+            >
+              {{ subscribed ? '已订阅' : '订阅' }}
+            </button>
+            <div class="action-group">
+              <button class="action-btn" :class="{ active: liked }" @click="toggleLike">
+                {{ liked ? '❤️' : '🤍' }} {{ formatCount(likeCount) }}
+              </button>
+              <button class="action-btn" :class="{ active: favorited }" @click="toggleFavorite">
+                {{ favorited ? '⭐' : '☆' }} {{ formatCount(favoriteCount) }}
+              </button>
+              <button class="action-btn" @click="handleShare">
+                🔗 分享<span v-if="shareCount"> · {{ formatCount(shareCount) }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 简介与标签 -->
+        <div class="description-card">
+          <p v-if="video.description" class="description">{{ video.description }}</p>
+          <p v-else class="description muted">作者没有留下简介。</p>
+          <div v-if="video.tags && video.tags.length" class="tag-row">
+            <span v-for="tag in video.tags" :key="tag" class="tag-chip" @click="goTagSearch(tag)">#{{ tag }}</span>
+          </div>
+          <div class="stats-row">
+            <span>▶ {{ formatCount(video.viewCount) }} 播放</span>
+            <span>❤ {{ formatCount(likeCount) }} 点赞</span>
+            <span>⭐ {{ formatCount(favoriteCount) }} 收藏</span>
+            <span>💬 {{ formatCount(video.commentCount ?? comments.length) }} 评论</span>
+            <span v-if="durationText">⏱ {{ durationText }}</span>
+          </div>
+        </div>
+
+        <!-- 评论区 -->
+        <section class="comments-section">
+          <h2 class="comments-title">评论（{{ comments.length }}）</h2>
+          <div v-if="currentUser" class="comment-form">
+            <UserAvatar :avatar="currentUser.avatar" :name="currentUser.nickname || currentUser.username" :size="36" />
+            <div class="comment-form-main">
+              <textarea v-model="newComment" class="comment-input" rows="2" placeholder="发表友善的评论..."></textarea>
+              <div class="comment-form-actions">
+                <button class="btn-primary small" :disabled="commentSubmitting || !newComment.trim()" @click="submitComment()">
+                  {{ commentSubmitting ? '发表中...' : '发表评论' }}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div v-else class="login-tip">
+            <router-link to="/login">登录</router-link> 后参与评论
+          </div>
+          <div v-if="commentTree.length" class="comments-list">
+            <CommentItem
+              v-for="comment in commentTree"
+              :key="comment.id"
+              :comment="comment"
+              :can-reply="!!currentUser"
+              @reply="handleReply"
+            />
+          </div>
+          <p v-else class="empty-tip small">还没有评论，来抢沙发吧</p>
+        </section>
+      </div>
+
+      <!-- 相关推荐 -->
+      <aside class="detail-side">
+        <h2 class="side-title">相关推荐</h2>
+        <div v-if="related.length" class="related-list">
+          <VideoCard v-for="item in related" :key="item.id" :video="item" />
+        </div>
+        <p v-else class="empty-tip small">暂无相关推荐</p>
+      </aside>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import UserAvatar from '../components/UserAvatar.vue'
+import VideoCard from '../components/VideoCard.vue'
+import CommentItem from '../components/CommentItem.vue'
+import {
+  getVideoById,
+  getRelatedVideos,
+  likeVideo,
+  favoriteVideo,
+  shareVideo,
+  getVideoComments,
+  createVideoComment,
+  followUser,
+  unfollowUser
+} from '../api/social'
+import { getCurrentUser, formatCount, formatTime, formatDuration, gradientStyle, buildCommentTree, copyToClipboard } from '../utils'
+
+const route = useRoute()
+const router = useRouter()
+const currentUser = ref(getCurrentUser())
+const video = ref(null)
+const related = ref([])
+const comments = ref([])
+const loading = ref(true)
+const liked = ref(false)
+const favorited = ref(false)
+const subscribed = ref(false)
+const likeCount = ref(0)
+const favoriteCount = ref(0)
+const shareCount = ref(0)
+const followLoading = ref(false)
+const newComment = ref('')
+const commentSubmitting = ref(false)
+
+const isShort = computed(() => video.value && (video.value.isShort === 1 || video.value.isShort === true))
+const isOwnVideo = computed(() => currentUser.value && video.value && currentUser.value.id === video.value.authorId)
+const durationText = computed(() => formatDuration(video.value?.duration))
+const commentTree = computed(() => buildCommentTree(comments.value))
+
+const loadVideo = async (id) => {
+  loading.value = true
+  video.value = null
+  try {
+    const res = await getVideoById(id, currentUser.value?.id)
+    if (res.success && res.data) {
+      video.value = res.data
+      liked.value = !!res.data.liked
+      favorited.value = !!res.data.favorited
+      subscribed.value = !!res.data.subscribed
+      likeCount.value = res.data.likeCount || 0
+      favoriteCount.value = res.data.favoriteCount || 0
+      shareCount.value = res.data.shareCount || 0
+    }
+  } catch (err) {
+    console.error('加载视频失败:', err)
+  } finally {
+    loading.value = false
+  }
+  loadRelated(id)
+  loadComments(id)
+}
+
+const loadRelated = async (id) => {
+  try {
+    const res = await getRelatedVideos(id, 6)
+    if (res.success) related.value = (res.data || []).filter((v) => String(v.id) !== String(id))
+  } catch (err) {
+    console.error('加载相关推荐失败:', err)
+  }
+}
+
+const loadComments = async (id) => {
+  try {
+    const res = await getVideoComments(id)
+    if (res.success) comments.value = res.data || []
+  } catch (err) {
+    console.error('加载评论失败:', err)
+  }
+}
+
+onMounted(() => loadVideo(route.params.id))
+watch(() => route.params.id, (id) => {
+  if (id && route.path.startsWith('/video/')) {
+    currentUser.value = getCurrentUser()
+    loadVideo(id)
+  }
+})
+
+const requireLogin = (action) => {
+  if (currentUser.value) return true
+  ElMessage.warning(`请先登录后再${action}`)
+  router.push('/login')
+  return false
+}
+
+const toggleSubscribe = async () => {
+  if (!requireLogin('订阅作者') || followLoading.value) return
+  followLoading.value = true
+  try {
+    const res = subscribed.value
+      ? await unfollowUser(video.value.authorId, currentUser.value.id)
+      : await followUser(video.value.authorId, currentUser.value.id)
+    if (res.success) {
+      subscribed.value = !subscribed.value
+      ElMessage.success(subscribed.value ? '订阅成功，新作品会出现在动态里' : '已取消订阅')
+    } else {
+      ElMessage.error(res.message || '操作失败，请稍后再试')
+    }
+  } catch {
+    ElMessage.error('操作失败，请稍后再试')
+  } finally {
+    followLoading.value = false
+  }
+}
+
+const toggleLike = async () => {
+  if (!requireLogin('点赞')) return
+  try {
+    const res = await likeVideo(video.value.id, currentUser.value.id)
+    if (res.success && res.data) {
+      liked.value = !!res.data.liked
+      likeCount.value = res.data.likeCount ?? likeCount.value
+    } else {
+      ElMessage.error(res.message || '点赞失败')
+    }
+  } catch {
+    ElMessage.error('点赞失败，请稍后再试')
+  }
+}
+
+const toggleFavorite = async () => {
+  if (!requireLogin('收藏')) return
+  try {
+    const res = await favoriteVideo(video.value.id, currentUser.value.id)
+    if (res.success && res.data) {
+      favorited.value = !!res.data.favorited
+      favoriteCount.value = res.data.favoriteCount ?? favoriteCount.value
+      ElMessage.success(favorited.value ? '已加入我的收藏' : '已取消收藏')
+    } else {
+      ElMessage.error(res.message || '收藏失败')
+    }
+  } catch {
+    ElMessage.error('收藏失败，请稍后再试')
+  }
+}
+
+const handleShare = async () => {
+  const link = window.location.href
+  const copied = await copyToClipboard(link)
+  try {
+    const res = await shareVideo(video.value.id)
+    if (res.success && res.data) shareCount.value = res.data.shareCount ?? shareCount.value
+  } catch {
+    // 分享计数失败不影响复制结果提示
+  }
+  ElMessage.success(copied ? '链接已复制，快分享给同学吧' : `分享链接：${link}`)
+}
+
+const submitComment = async (parentId = 0, content = null) => {
+  const text = (content ?? newComment.value).trim()
+  if (!text || !requireLogin('评论')) return false
+  commentSubmitting.value = true
+  try {
+    const res = await createVideoComment(video.value.id, {
+      userId: currentUser.value.id,
+      content: text,
+      parentId
+    })
+    if (res.success) {
+      if (content == null) newComment.value = ''
+      await loadComments(video.value.id)
+      return true
+    }
+    ElMessage.error(res.message || '发表评论失败')
+    return false
+  } catch {
+    ElMessage.error('发表评论失败，请稍后再试')
+    return false
+  } finally {
+    commentSubmitting.value = false
+  }
+}
+
+const handleReply = async ({ parentId, content, done }) => {
+  await submitComment(parentId, content)
+  if (done) done()
+}
+
+const goChannel = () => {
+  if (video.value?.authorId) router.push(`/channel/${video.value.authorId}`)
+}
+
+const goTagSearch = (tag) => {
+  router.push({ path: '/search', query: { keyword: tag, type: 'video' } })
+}
+</script>
+
+<style scoped>
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+  align-items: start;
+}
+.player-wrap {
+  border-radius: var(--md-radius-xl);
+  overflow: hidden;
+  background: #000;
+  aspect-ratio: 16 / 9;
+}
+.player-wrap.short {
+  aspect-ratio: 9 / 16;
+  max-height: 72vh;
+  margin: 0 auto;
+  width: min(420px, 100%);
+}
+.player {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: none;
+}
+.player-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+}
+.fallback-link {
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 12px 26px;
+  border-radius: 999px;
+}
+.video-title {
+  font-size: 23px;
+  line-height: 1.4;
+  margin: 18px 0 14px;
+  color: var(--md-on-surface);
+}
+.author-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.author-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.author-name {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--md-on-surface);
+}
+.author-sub {
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
+  margin-top: 2px;
+}
+.author-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.subscribe-btn.subscribed {
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+}
+.action-group {
+  display: flex;
+  background: var(--md-surface-container);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 2px;
+}
+.action-btn {
+  border: none;
+  background: transparent;
+  color: var(--md-on-surface);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.action-btn:hover {
+  background: var(--md-surface-container-highest);
+}
+.action-btn.active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.description-card {
+  background: var(--md-surface-container-low);
+  border-radius: var(--md-radius-lg);
+  padding: 18px 20px;
+  margin-top: 18px;
+}
+.description {
+  line-height: 1.75;
+  font-size: 15px;
+  color: var(--md-on-surface);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.description.muted {
+  color: var(--md-on-surface-variant);
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
+}
+.comments-section {
+  margin-top: 30px;
+}
+.comments-title {
+  font-size: 19px;
+  margin-bottom: 16px;
+  color: var(--md-on-surface);
+}
+.comment-form {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.comment-form-main {
+  flex: 1;
+}
+.comment-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-radius-md);
+  background: var(--md-surface-container-lowest);
+  color: var(--md-on-surface);
+  font-size: 14px;
+  resize: vertical;
+  outline: none;
+  font-family: inherit;
+}
+.comment-input:focus {
+  border-color: var(--md-primary);
+}
+.comment-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.login-tip {
+  color: var(--md-on-surface-variant);
+  margin-bottom: 10px;
+}
+.empty-tip.small {
+  padding: 24px;
+}
+.side-title {
+  font-size: 18px;
+  margin-bottom: 16px;
+  color: var(--md-on-surface);
+}
+.related-list {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 960px) {
+  .detail-layout {
+    grid-template-columns: 1fr;
+  }
+  .related-list {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+</style>

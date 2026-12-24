@@ -1,39 +1,57 @@
 <template>
   <div class="home-page">
-    <div class="search-section">
-      <div class="search-box">
-        <input 
-          v-model="searchKeyword" 
-          type="text" 
-          placeholder="搜索文章标题、内容..." 
-          class="search-input"
-          @keyup.enter="handleSearch"
-        />
-        <button @click="handleSearch" class="search-btn">🔍 搜索</button>
+    <!-- Hero -->
+    <section class="hero">
+      <h1 class="hero-title">记录校园，分享青春</h1>
+      <p class="hero-subtitle">文章 · 视频 · 动态，和同学一起留下校园里的每个瞬间</p>
+      <SearchBox v-model="searchKeyword" class="hero-search" @search="handleSearch" />
+      <div class="hero-actions">
+        <button class="btn-primary" @click="router.push('/videos')">▶ 看视频</button>
+        <button class="btn-tonal" @click="goWrite">✍️ 写文章</button>
+        <button class="btn-tonal" @click="router.push('/feed')">📰 看动态</button>
       </div>
-    </div>
-    
+    </section>
+
+    <!-- 为你推荐 -->
+    <section v-if="recommendations.length" class="recommend-section">
+      <h2 class="section-heading">✨ 为你推荐</h2>
+      <div class="recommend-grid">
+        <ArticleCard
+          v-for="article in recommendations"
+          :key="article.id"
+          :article="article"
+          :category-name="getCategoryName(article.categoryId)"
+        />
+      </div>
+    </section>
+
+    <!-- Shorts 横滑条 -->
+    <section v-if="shorts.length" class="shorts-section">
+      <div class="section-head-row">
+        <h2 class="section-heading"><span class="shorts-logo">⚡</span> Shorts 短视频</h2>
+        <router-link to="/videos" class="more-link">查看全部 →</router-link>
+      </div>
+      <div class="shorts-row">
+        <VideoCard v-for="video in shorts" :key="video.id" :video="video" short class="short-card" />
+      </div>
+    </section>
+
+    <!-- 最新文章 + 侧栏 -->
     <div class="content-wrapper">
       <div class="articles-section">
-        <h2 class="section-title">最新文章</h2>
-        <div class="articles-list">
-          <div v-for="article in articles" :key="article.id" class="article-card" @click="goToArticle(article.id)">
-            <img :src="article.coverImage" :alt="article.title" class="article-cover" />
-            <div class="article-info">
-              <h3 class="article-title">{{ article.title }}</h3>
-              <p class="article-summary">{{ article.summary }}</p>
-              <div class="article-meta">
-                <span class="category">{{ getCategoryName(article.categoryId) }}</span>
-                <span v-if="article.authorName" class="author">✍️ {{ article.authorName }}</span>
-                <span class="views">👁️ {{ article.viewCount }}</span>
-                <span class="likes">❤️ {{ article.likeCount }}</span>
-                <span class="comments">💬 {{ article.commentCount }}</span>
-              </div>
-            </div>
-          </div>
+        <h2 class="section-heading">📝 最新文章</h2>
+        <div v-if="loading" class="empty-tip">加载中...</div>
+        <div v-else-if="!articles.length" class="empty-tip">暂无文章，来写第一篇吧</div>
+        <div v-else class="articles-list">
+          <ArticleCard
+            v-for="article in articles"
+            :key="article.id"
+            :article="article"
+            :category-name="getCategoryName(article.categoryId)"
+          />
         </div>
         <el-pagination
-          v-if="!searching && total > pageSize"
+          v-if="total > pageSize"
           class="home-pagination"
           background
           layout="prev, pager, next, total"
@@ -46,28 +64,44 @@
 
       <aside class="sidebar">
         <div class="sidebar-section">
-          <h3>🔥 热门文章</h3>
+          <h3>🔥 热门排行</h3>
           <ol class="hot-list">
             <li v-for="(hot, index) in hotArticles" :key="hot.id" @click="goToArticle(hot.id)">
               <span class="hot-rank" :class="{ top: index < 3 }">{{ index + 1 }}</span>
               <span class="hot-title">{{ hot.title }}</span>
-              <span class="hot-views">👁️ {{ hot.viewCount }}</span>
+              <span class="hot-views">👁 {{ formatCount(hot.viewCount) }}</span>
             </li>
           </ol>
           <p v-if="!hotArticles.length" class="hot-empty">暂无热门文章</p>
         </div>
+
+        <div v-if="tagCloud.length" class="sidebar-section">
+          <h3>🏷️ 标签云</h3>
+          <div class="tag-cloud">
+            <button
+              v-for="tag in tagCloud"
+              :key="tag.id"
+              class="cloud-tag"
+              :style="tagStyle(tag)"
+              @click="goTagSearch(tag)"
+            >
+              {{ tag.name }}<span v-if="tag.count" class="cloud-count">{{ tag.count }}</span>
+            </button>
+          </div>
+        </div>
+
         <div class="sidebar-section">
-          <h3>热门分类</h3>
+          <h3>📂 文章分类</h3>
           <ul class="category-list">
             <li v-for="category in categories" :key="category.id">
-              <router-link :to="`/category/${category.id}`">
-                {{ category.name }}
-              </router-link>
+              <router-link :to="`/category/${category.id}`">{{ category.name }}</router-link>
             </li>
           </ul>
+          <p v-if="!categories.length" class="hot-empty">暂无分类</p>
         </div>
+
         <div class="sidebar-section">
-          <h3>统计信息</h3>
+          <h3>📊 统计信息</h3>
           <div class="stats">
             <div class="stat-item">
               <span class="stat-value">{{ total }}</span>
@@ -87,338 +121,381 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { getArticles, getHotArticles, searchArticles } from '../api/article'
+import { ElMessage } from 'element-plus'
+import SearchBox from '../components/SearchBox.vue'
+import ArticleCard from '../components/ArticleCard.vue'
+import VideoCard from '../components/VideoCard.vue'
+import { getArticles, getHotArticles } from '../api/article'
 import { getCategories } from '../api/category'
+import { getRecommendations, getTagCloud, getVideoList } from '../api/social'
+import { getCurrentUser, formatCount } from '../utils'
 
 const router = useRouter()
 const articles = ref([])
 const categories = ref([])
+const hotArticles = ref([])
+const recommendations = ref([])
+const shorts = ref([])
+const tagCloud = ref([])
 const searchKeyword = ref('')
 const currentPage = ref(1)
 const pageSize = ref(5)
 const total = ref(0)
-const searching = ref(false)
-const hotArticles = ref([])
+const loading = ref(false)
 
 onMounted(() => {
   loadArticles()
   loadCategories()
   loadHotArticles()
+  loadRecommendations()
+  loadShorts()
+  loadTagCloud()
 })
 
 const loadArticles = async () => {
+  loading.value = true
   try {
     const res = await getArticles({ page: currentPage.value, size: pageSize.value })
     if (res.success) {
-      articles.value = res.data
-      total.value = res.total ?? res.data.length
+      articles.value = res.data || []
+      total.value = res.total ?? articles.value.length
     }
   } catch (err) {
     console.error('加载文章失败:', err)
-  }
-}
-
-const handlePageChange = (page) => {
-  currentPage.value = page
-  loadArticles()
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-const loadHotArticles = async () => {
-  try {
-    const res = await getHotArticles(5)
-    if (res.success) {
-      hotArticles.value = res.data
-    }
-  } catch (err) {
-    console.error('加载热门文章失败:', err)
-  }
-}
-
-const handleSearch = async () => {
-  if (!searchKeyword.value.trim()) {
-    searching.value = false
-    currentPage.value = 1
-    loadArticles()
-    return
-  }
-  searching.value = true
-  try {
-    const res = await searchArticles(searchKeyword.value)
-    if (res.success) {
-      articles.value = res.data
-    }
-  } catch (err) {
-    console.error('搜索失败:', err)
+  } finally {
+    loading.value = false
   }
 }
 
 const loadCategories = async () => {
   try {
     const res = await getCategories()
-    if (res.success) {
-      categories.value = res.data
-    }
+    if (res.success) categories.value = res.data || []
   } catch (err) {
     console.error('加载分类失败:', err)
   }
 }
 
-const getCategoryName = (categoryId) => {
-  const category = categories.value.find(c => c.id === categoryId)
-  return category ? category.name : '未知分类'
+const loadHotArticles = async () => {
+  try {
+    const res = await getHotArticles(5)
+    if (res.success) hotArticles.value = res.data || []
+  } catch (err) {
+    console.error('加载热门文章失败:', err)
+  }
 }
 
-const goToArticle = (id) => {
-  router.push(`/article/${id}`)
+// 为你推荐：登录按兴趣推荐，游客/冷启动时后端回退热门；接口异常时用热门兜底
+const loadRecommendations = async () => {
+  try {
+    const user = getCurrentUser()
+    const params = { limit: 4 }
+    if (user) params.userId = user.id
+    const res = await getRecommendations(params)
+    if (res.success && Array.isArray(res.data) && res.data.length) {
+      recommendations.value = res.data.slice(0, 4)
+      return
+    }
+    throw new Error('recommend empty')
+  } catch {
+    try {
+      const res = await getHotArticles(4)
+      if (res.success) recommendations.value = res.data || []
+    } catch (err) {
+      console.error('加载推荐失败:', err)
+    }
+  }
+}
+
+const loadShorts = async () => {
+  try {
+    const res = await getVideoList({ shortOnly: true, sort: 'hot', page: 1, size: 12 })
+    if (res.success) shorts.value = res.data || []
+  } catch (err) {
+    console.error('加载短视频失败:', err)
+  }
+}
+
+const loadTagCloud = async () => {
+  try {
+    const res = await getTagCloud()
+    if (res.success) tagCloud.value = res.data || []
+  } catch (err) {
+    console.error('加载标签云失败:', err)
+  }
+}
+
+const handleSearch = (value) => {
+  router.push({ path: '/search', query: value ? { keyword: value } : {} })
+}
+
+const handlePageChange = (page) => {
+  currentPage.value = page
+  loadArticles()
+}
+
+const getCategoryName = (categoryId) => categories.value.find((c) => c.id === categoryId)?.name || ''
+
+const goToArticle = (id) => router.push(`/article/${id}`)
+
+const goTagSearch = (tag) => {
+  router.push({ path: '/search', query: { tagId: tag.id } })
+}
+
+const goWrite = () => {
+  if (!getCurrentUser()) {
+    ElMessage.warning('请先登录后再写文章')
+    router.push('/login')
+    return
+  }
+  router.push('/write')
+}
+
+// 标签云字号随热度变化，颜色优先用后端返回的 color
+const tagStyle = (tag) => {
+  const max = Math.max(...tagCloud.value.map((t) => t.count || 1), 1)
+  const ratio = (tag.count || 1) / max
+  const style = { fontSize: `${13 + Math.round(ratio * 6)}px` }
+  if (tag.color) {
+    style.background = tag.color
+    style.color = '#fff'
+  }
+  return style
 }
 </script>
 
 <style scoped>
-.home-page {
-  padding: 20px 0;
+.hero {
+  text-align: center;
+  padding: 52px 24px 44px;
+  border-radius: var(--md-radius-xl);
+  background: linear-gradient(135deg, var(--md-primary-container) 0%, var(--md-tertiary-container) 100%);
+  margin-bottom: 12px;
 }
-
-.search-section {
-  margin-bottom: 30px;
+.hero-title {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--md-on-primary-container);
 }
-
-.search-box {
+.hero-subtitle {
+  margin-top: 12px;
+  font-size: 15px;
+  color: var(--md-on-primary-container);
+  opacity: 0.82;
+}
+.hero-search {
+  max-width: 620px;
+  margin: 28px auto 0;
+  text-align: left;
+}
+.hero-actions {
   display: flex;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
+  margin-top: 22px;
+  flex-wrap: wrap;
 }
-
-.search-input {
-  width: 400px;
-  padding: 12px 15px;
-  border: 2px solid #e0e0e0;
-  border-radius: 25px;
-  font-size: 16px;
-  outline: none;
-  transition: border-color 0.3s;
+.recommend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 18px;
 }
-
-.search-input:focus {
-  border-color: #667eea;
+.section-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
-
-.search-btn {
-  padding: 12px 30px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border: none;
-  border-radius: 25px;
-  font-size: 16px;
-  cursor: pointer;
-  transition: transform 0.3s, box-shadow 0.3s;
+.section-head-row .section-heading {
+  margin-bottom: 16px;
 }
-
-.search-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+.more-link {
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
 }
-
+.shorts-logo {
+  color: #e62117;
+}
+.shorts-row {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 4px 2px 14px;
+  scroll-snap-type: x mandatory;
+}
+.short-card {
+  flex: none;
+  width: 168px;
+  scroll-snap-align: start;
+}
 .content-wrapper {
   display: flex;
-  gap: 30px;
+  gap: 28px;
+  align-items: flex-start;
 }
-
 .articles-section {
   flex: 1;
+  min-width: 0;
 }
-
-.section-title {
-  font-size: 24px;
-  margin-bottom: 20px;
-  padding-bottom: 10px;
-  border-bottom: 2px solid #667eea;
-}
-
 .articles-list {
   display: grid;
-  gap: 20px;
+  gap: 18px;
 }
-
-.article-card {
-  display: flex;
-  gap: 20px;
-  background: white;
-  padding: 20px;
-  border-radius: 10px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-  cursor: pointer;
-  transition: transform 0.3s, box-shadow 0.3s;
-}
-
-.article-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
-}
-
-.article-cover {
-  width: 200px;
-  height: 150px;
-  object-fit: cover;
-  border-radius: 8px;
-}
-
-.article-info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.article-title {
-  font-size: 20px;
-  color: #333;
-  margin-bottom: 10px;
-  flex: 1;
-}
-
-.article-summary {
-  color: #666;
-  font-size: 14px;
-  line-height: 1.6;
-  margin-bottom: 15px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.article-meta {
-  display: flex;
-  gap: 15px;
-  color: #999;
-  font-size: 13px;
-}
-
-.category {
-  background: #f0f0f0;
-  padding: 3px 10px;
-  border-radius: 10px;
-}
-
-.sidebar {
-  width: 280px;
-}
-
-.sidebar-section {
-  background: white;
-  padding: 20px;
-  border-radius: 10px;
-  margin-bottom: 20px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-}
-
-.sidebar-section h3 {
-  font-size: 16px;
-  margin-bottom: 15px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #eee;
-}
-
-.category-list {
-  list-style: none;
-}
-
-.category-list li {
-  margin-bottom: 10px;
-}
-
-.category-list li a {
-  color: #333;
-  text-decoration: none;
-  transition: color 0.3s;
-}
-
-.category-list li a:hover {
-  color: #667eea;
-}
-
-.stats {
-  display: flex;
-  justify-content: space-around;
-}
-
-.stat-item {
-  text-align: center;
-}
-
-.stat-value {
-  display: block;
-  font-size: 24px;
-  font-weight: bold;
-  color: #667eea;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: #999;
-}
-
 .home-pagination {
-  margin-top: 24px;
+  margin-top: 26px;
   justify-content: center;
 }
-
+.sidebar {
+  width: 300px;
+  flex: none;
+  margin-top: 28px;
+}
+.sidebar-section {
+  background: var(--md-surface-container-low);
+  padding: 22px;
+  border-radius: var(--md-radius-xl);
+  margin-bottom: 20px;
+}
+.sidebar-section h3 {
+  font-size: 16px;
+  color: var(--md-on-surface);
+  margin-bottom: 14px;
+}
 .hot-list {
   list-style: none;
 }
-
 .hot-list li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 0;
-  border-bottom: 1px dashed #eee;
+  gap: 9px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--md-outline-variant);
   cursor: pointer;
   font-size: 14px;
 }
-
 .hot-list li:last-child {
   border-bottom: none;
 }
-
 .hot-rank {
   flex: none;
-  width: 20px;
-  height: 20px;
-  line-height: 20px;
+  width: 21px;
+  height: 21px;
+  line-height: 21px;
   text-align: center;
-  border-radius: 6px;
-  background: #f0f0f0;
-  color: #999;
+  border-radius: 7px;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface-variant);
   font-size: 12px;
-  font-weight: bold;
+  font-weight: 700;
 }
-
 .hot-rank.top {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: #fff;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
 }
-
 .hot-title {
   flex: 1;
-  color: #333;
+  color: var(--md-on-surface);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .hot-list li:hover .hot-title {
-  color: #667eea;
+  color: var(--md-primary);
 }
-
 .hot-views {
   flex: none;
-  color: #999;
+  color: var(--md-on-surface-variant);
   font-size: 12px;
 }
-
 .hot-empty {
-  color: #999;
+  color: var(--md-on-surface-variant);
   font-size: 13px;
+}
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.cloud-tag {
+  border: none;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.15s, opacity 0.15s;
+}
+.cloud-tag:hover {
+  transform: translateY(-1px);
+  opacity: 0.88;
+}
+.cloud-count {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.category-list {
+  list-style: none;
+}
+.category-list li {
+  margin-bottom: 4px;
+}
+.category-list li a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: var(--md-radius-md);
+  color: var(--md-on-surface);
+  text-decoration: none;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+.category-list li a:hover {
+  background: var(--md-surface-container-high);
+  color: var(--md-primary);
+}
+.stats {
+  display: flex;
+  justify-content: space-around;
+}
+.stat-item {
+  text-align: center;
+}
+.stat-value {
+  display: block;
+  font-size: 25px;
+  font-weight: 800;
+  color: var(--md-primary);
+}
+.stat-label {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+@media (max-width: 960px) {
+  .content-wrapper {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .recommend-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .hero {
+    padding: 36px 18px 30px;
+  }
+  .hero-title {
+    font-size: 29px;
+  }
+  .short-card {
+    width: 132px;
+  }
 }
 </style>

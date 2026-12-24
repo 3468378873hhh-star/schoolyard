@@ -1,4 +1,4 @@
-# 校园博客系统 v1.2.0
+# 校园博客系统 v2.0.0
 
 ## 项目简介
 
@@ -23,7 +23,7 @@
 ## 项目结构
 
 ```
-campus-blog-v1.2.0/
+campus-blog-v2.0.0/
 ├── backend/                 # 后端Spring Boot项目
 │   ├── src/
 │   │   ├── main/
@@ -105,6 +105,16 @@ campus-blog-v1.2.0/
 - ✅ 分类管理
 - ✅ 评论管理
 - ✅ 用户管理
+
+### v2.0.0 新功能（移植自在线空间版 v1.6.0）
+- ✅ 视频板块（YouTube 风格）：视频列表、Shorts 横滑、详情嵌入播放（B站/YouTube/MP4 直链）、发布视频链接解析、点赞/收藏/分享/嵌套评论/相关推荐/订阅作者、频道页
+- ✅ 社交动态流（关注作者新文章/新视频，游客发现流）与消息通知（评论/回复/点赞/收藏/关注/订阅更新，铃铛未读、分类、批量已读、点击跳转）
+- ✅ 文章收藏与点赞切换、嵌套评论回复
+- ✅ 搜索中心：多关键词、分类+标签筛选、相关/最新/最热排序、搜索建议、热门搜索、关键词高亮
+- ✅ 本地算法智能功能：抽取式智能摘要+关键词、评论情感洞察、兴趣推荐（冷启动热门）、热门排行+标签云（不接外部大模型）
+- ✅ 写文章页草稿自动保存+草稿箱（localStorage）
+- ✅ Material Design 3 视觉：浅紫色系+深色模式、毛玻璃顶栏胶囊导航、首页 Hero、大圆角卡片、移动端底部导航
+- ✅ 数据库新增 videos/video_comments/video_likes/video_favorites/video_tags/article_likes/article_favorites/notifications/behavior_events/search_logs 表，种子数据全幂等（含 8 个开放许可示例视频）
 
 ## 快速开始
 
@@ -209,6 +219,13 @@ npm run dev
 ### 评论接口
 - `GET /api/comment/article/{id}` - 获取文章评论
 
+### v2.0.0 新增接口
+- `GET /api/video/list`、`GET /api/video/{id}`、`POST /api/video`、`POST /api/video/{id}/like|favorite|share`、`GET /api/video/{id}/related`、`GET/POST /api/video/{id}/comments`、`GET /api/video/author/{authorId}` - 视频板块
+- `GET /api/feed?userId=` - 社交动态流；`GET /api/notification?userId=`、`/unread-count`、`POST /api/notification/read` - 消息通知
+- `POST /api/article/{id}/favorite`、`GET /api/article/{id}/state`、`GET /api/user/{id}/favorites|favorite-videos`、`GET /api/channel/{userId}` - 收藏与频道
+- `GET /api/search`、`/api/search/suggest`、`/api/search/hot` - 搜索中心
+- `GET /api/smart/article/{id}/summary|sentiment`、`/api/smart/recommend`、`/api/tag/cloud` - 本地智能算法
+
 ## 配置文件
 
 ### 后端配置 (backend/src/main/resources/application.yml)
@@ -238,7 +255,7 @@ server: {
 
 ## 项目版本
 
-- **版本号**: v1.2.0
+- **版本号**: v2.0.0
 - **发布日期**: 2026-12-24
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)
 - **开发者**: 校园博客开发团队

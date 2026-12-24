@@ -1,5 +1,21 @@
 # 变更记录
 
+## v2.0.0（2026-12-24）
+
+把 Muse 在线空间版 v1.6.0 的核心功能移植到源码版（Vue3+ElementPlus + Spring Boot/MyBatis-Plus），独立网址与在线版功能对齐。不引入新外部服务、不接大模型（智能功能均为本地算法，服务层预留不可见接入位置）。
+
+### 新增
+- 视频板块：videos/video_comments/video_likes/video_favorites/video_tags 表；视频列表/Shorts 横滑/详情（B站 BV、YouTube、MP4/webm 链接解析与嵌入播放）/发布视频/点赞收藏分享/嵌套评论/相关推荐/订阅作者/频道页；8 个开放许可示例视频种子。
+- 社交与通知：动态流（关注流/发现流）、notifications 表与通知接口（评论/回复/点赞/收藏/关注/订阅更新、未读数、批量已读）、顶栏铃铛与通知页。
+- 文章收藏/点赞切换（article_likes/article_favorites）、评论嵌套回复与作者信息填充、关注接口支持 userId 参数。
+- 搜索中心：多关键词、分类+标签筛选、相关/最新/最热排序、搜索建议、热门搜索（search_logs）、关键词高亮。
+- 本地智能：抽取式摘要+关键词、评论情感洞察、兴趣推荐（冷启动热门）、标签云；behavior_events 行为记录。
+- 写文章页 + 草稿自动保存/草稿箱（localStorage）；Material Design 3 视觉升级（浅紫+深色、毛玻璃胶囊导航、Hero、大圆角卡片、移动端底部导航）。
+- 种子数据全幂等：users 改 INSERT IGNORE（不再重置已改密码）、articles/comments 按内容判重，重复启动不重复插入。
+
+### 版本
+- 版本号统一更新为 2.0.0：backend/pom.xml、frontend/package.json、README。
+
 ## v1.2.0（2026-12-24）
 
 参考 GitHub 成熟同类博客项目的功能设计做轻量优化（只借鉴功能设计，未照搬代码，未引入 Redis/ES/MQ 等额外中间件）：

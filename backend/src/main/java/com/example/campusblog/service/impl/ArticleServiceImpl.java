@@ -104,6 +104,35 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         return articles;
     }
 
+    @Override
+    public void fillAuthorInfo(Collection<Article> articles) {
+        fillAuthors(articles);
+    }
+
+    @Override
+    @Transactional
+    public int adjustLikeCount(Long id, int delta) {
+        String sql = delta >= 0
+                ? "like_count = COALESCE(like_count, 0) + 1"
+                : "like_count = GREATEST(COALESCE(like_count, 0) - 1, 0)";
+        boolean updated = update(new LambdaUpdateWrapper<Article>()
+                .eq(Article::getId, id)
+                .setSql(sql));
+        if (!updated) {
+            return -1;
+        }
+        Article article = getById(id);
+        return article.getLikeCount() == null ? 0 : article.getLikeCount();
+    }
+
+    @Override
+    @Transactional
+    public void incrementCommentCount(Long id) {
+        update(new LambdaUpdateWrapper<Article>()
+                .eq(Article::getId, id)
+                .setSql("comment_count = COALESCE(comment_count, 0) + 1"));
+    }
+
     /** 批量填充作者昵称/头像（一次 IN 查询，避免 N+1） */
     private void fillAuthors(Collection<Article> articles) {
         List<Long> authorIds = articles.stream()

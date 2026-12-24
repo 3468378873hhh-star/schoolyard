@@ -1,7 +1,9 @@
 package com.example.campusblog.controller;
 
 import com.example.campusblog.entity.Follow;
+import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.FollowService;
+import com.example.campusblog.service.NotificationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,60 +16,83 @@ import java.util.Map;
 public class FollowController {
 
     private final FollowService followService;
+    private final NotificationService notificationService;
+    private final BehaviorService behaviorService;
 
-    public FollowController(FollowService followService) {
+    public FollowController(FollowService followService, NotificationService notificationService,
+                            BehaviorService behaviorService) {
         this.followService = followService;
+        this.notificationService = notificationService;
+        this.behaviorService = behaviorService;
+    }
+
+    /**
+     * 解析当前用户 id：优先 query 参数 userId（v2.0.0，前端 localStorage 存 user 后以 query 传入），
+     * 其次请求属性（兼容旧逻辑），缺省 1L。
+     */
+    private Long resolveUserId(Long queryUserId, Long attributeUserId) {
+        if (queryUserId != null) {
+            return queryUserId;
+        }
+        if (attributeUserId != null) {
+            return attributeUserId;
+        }
+        return 1L;
     }
 
     @PostMapping("/{followId}")
-    public ResponseEntity<Map<String, Object>> follow(@RequestAttribute(value = "userId", required = false) Long userId, @PathVariable Long followId) {
+    public ResponseEntity<Map<String, Object>> follow(
+            @RequestParam(required = false) Long userId,
+            @RequestAttribute(value = "userId", required = false) Long attributeUserId,
+            @PathVariable Long followId) {
         Map<String, Object> result = new HashMap<>();
-        
-        if (userId == null) {
-            userId = 1L;
-        }
-        
+        Long currentUserId = resolveUserId(userId, attributeUserId);
+
         try {
-            followService.follow(userId, followId);
+            followService.follow(currentUserId, followId);
             result.put("success", true);
             result.put("message", "关注成功");
+            // 通知被关注者（v2.0.0）
+            notificationService.notify(followId, currentUserId, "follow",
+                    "有人关注了你", null, "user", currentUserId);
+            behaviorService.record(currentUserId, "follow", "user", followId);
         } catch (RuntimeException e) {
             result.put("success", false);
             result.put("message", e.getMessage());
         }
-        
+
         return ResponseEntity.ok(result);
     }
 
     @DeleteMapping("/{followId}")
-    public ResponseEntity<Map<String, Object>> unfollow(@RequestAttribute(value = "userId", required = false) Long userId, @PathVariable Long followId) {
+    public ResponseEntity<Map<String, Object>> unfollow(
+            @RequestParam(required = false) Long userId,
+            @RequestAttribute(value = "userId", required = false) Long attributeUserId,
+            @PathVariable Long followId) {
         Map<String, Object> result = new HashMap<>();
-        
-        if (userId == null) {
-            userId = 1L;
-        }
-        
+        Long currentUserId = resolveUserId(userId, attributeUserId);
+
         try {
-            followService.unfollow(userId, followId);
+            followService.unfollow(currentUserId, followId);
             result.put("success", true);
             result.put("message", "取消关注成功");
         } catch (RuntimeException e) {
             result.put("success", false);
             result.put("message", e.getMessage());
         }
-        
+
         return ResponseEntity.ok(result);
     }
 
     @GetMapping("/status/{followId}")
-    public ResponseEntity<Map<String, Object>> isFollowing(@RequestAttribute(value = "userId", required = false) Long userId, @PathVariable Long followId) {
+    public ResponseEntity<Map<String, Object>> isFollowing(
+            @RequestParam(required = false) Long userId,
+            @RequestAttribute(value = "userId", required = false) Long attributeUserId,
+            @PathVariable Long followId) {
         Map<String, Object> result = new HashMap<>();
-        
-        if (userId == null) {
-            userId = 1L;
-        }
-        
-        boolean status = followService.isFollowing(userId, followId);
+        Long currentUserId = resolveUserId(userId, attributeUserId);
+
+        boolean status = followService.isFollowing(currentUserId, followId);
         result.put("success", true);
         result.put("data", status);
         return ResponseEntity.ok(result);

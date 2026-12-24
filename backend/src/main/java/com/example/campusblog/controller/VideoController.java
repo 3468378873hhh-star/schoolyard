@@ -1,0 +1,438 @@
+package com.example.campusblog.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.campusblog.entity.Tag;
+import com.example.campusblog.entity.Video;
+import com.example.campusblog.entity.VideoComment;
+import com.example.campusblog.mapper.FollowMapper;
+import com.example.campusblog.mapper.TagMapper;
+import com.example.campusblog.mapper.UserMapper;
+import com.example.campusblog.mapper.VideoCommentMapper;
+import com.example.campusblog.mapper.VideoMapper;
+import com.example.campusblog.service.BehaviorService;
+import com.example.campusblog.service.NotificationService;
+import com.example.campusblog.service.SocialService;
+import com.example.campusblog.service.VideoService;
+import com.example.campusblog.util.Responses;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 视频接口（v2.0.0 新增）：列表/详情/发布/点赞/收藏/分享/相关推荐/评论/作者频道视频。
+ * 无 token 鉴权，userId 由前端以 query/body 传入（与现有接口风格一致）。
+ */
+@RestController
+@RequestMapping("/api/video")
+public class VideoController {
+
+    private final VideoMapper videoMapper;
+    private final VideoCommentMapper videoCommentMapper;
+    private final TagMapper tagMapper;
+    private final UserMapper userMapper;
+    private final FollowMapper followMapper;
+    private final VideoService videoService;
+    private final SocialService socialService;
+    private final NotificationService notificationService;
+    private final BehaviorService behaviorService;
+    private final JdbcTemplate jdbcTemplate;
+
+    public VideoController(VideoMapper videoMapper, VideoCommentMapper videoCommentMapper,
+                           TagMapper tagMapper, UserMapper userMapper, FollowMapper followMapper,
+                           VideoService videoService, SocialService socialService,
+                           NotificationService notificationService, BehaviorService behaviorService,
+                           JdbcTemplate jdbcTemplate) {
+        this.videoMapper = videoMapper;
+        this.videoCommentMapper = videoCommentMapper;
+        this.tagMapper = tagMapper;
+        this.userMapper = userMapper;
+        this.followMapper = followMapper;
+        this.videoService = videoService;
+        this.socialService = socialService;
+        this.notificationService = notificationService;
+        this.behaviorService = behaviorService;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @GetMapping("/list")
+    public ResponseEntity<Map<String, Object>> list(
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String tag,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Boolean shortOnly,
+            @RequestParam(defaultValue = "latest") String sort,
+            @RequestParam(required = false) Long authorId,
+            @RequestParam(required = false) Long userId,
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "12") long size) {
+        LambdaQueryWrapper<Video> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Video::getStatus, 1)
+                .eq(categoryId != null, Video::getCategoryId, categoryId)
+                .eq(authorId != null, Video::getAuthorId, authorId)
+                .eq(Boolean.TRUE.equals(shortOnly), Video::getIsShort, 1);
+        if (keyword != null && !keyword.isBlank()) {
+            wrapper.and(w -> w.like(Video::getTitle, keyword.trim())
+                    .or().like(Video::getDescription, keyword.trim()));
+        }
+        if (tag != null && !tag.isBlank()) {
+            List<Long> videoIds = jdbcTemplate.queryForList(
+                    "SELECT vt.video_id FROM video_tags vt JOIN tags t ON t.id = vt.tag_id WHERE t.name = ?",
+                    Long.class, tag.trim());
+            if (videoIds.isEmpty()) {
+                Map<String, Object> empty = new HashMap<>();
+                empty.put("success", true);
+                empty.put("data", List.of());
+                empty.put("total", 0);
+                empty.put("page", page);
+                empty.put("size", size);
+                empty.put("pages", 0);
+                return ResponseEntity.ok(empty);
+            }
+            wrapper.in(Video::getId, videoIds);
+        }
+        switch (sort == null ? "latest" : sort) {
+            case "hot" -> wrapper.orderByDesc(Video::getViewCount).orderByDesc(Video::getLikeCount);
+            case "likes" -> wrapper.orderByDesc(Video::getLikeCount).orderByDesc(Video::getViewCount);
+            default -> wrapper.orderByDesc(Video::getCreatedAt);
+        }
+        IPage<Video> result = videoMapper.selectPage(new Page<>(page, size), wrapper);
+        videoService.fillVideos(result.getRecords(), userId);
+        Map<String, Object> body = new HashMap<>();
+        body.put("success", true);
+        body.put("data", result.getRecords());
+        body.put("total", result.getTotal());
+        body.put("page", result.getCurrent());
+        body.put("size", result.getSize());
+        body.put("pages", result.getPages());
+        return ResponseEntity.ok(body);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> detail(@PathVariable Long id,
+                                                      @RequestParam(required = false) Long userId) {
+        // 原子自增浏览量
+        int updated = videoMapper.update(null, new LambdaUpdateWrapper<Video>()
+                .eq(Video::getId, id)
+                .setSql("view_count = COALESCE(view_count, 0) + 1"));
+        if (updated == 0) {
+            return Responses.fail("视频不存在");
+        }
+        Video video = videoMapper.selectById(id);
+        videoService.fillVideos(List.of(video), userId);
+        if (userId != null && video.getAuthorId() != null) {
+            video.setSubscribed(followMapper.isFollowing(userId, video.getAuthorId()) > 0);
+        }
+        return Responses.ok(video);
+    }
+
+    @PostMapping
+    public ResponseEntity<Map<String, Object>> create(@RequestBody Map<String, Object> body) {
+        String title = Responses.stringValue(body, "title");
+        String url = Responses.stringValue(body, "url");
+        Long authorId = Responses.longValue(body, "authorId");
+        if (title == null || title.isBlank()) {
+            return Responses.fail("视频标题不能为空");
+        }
+        if (authorId == null) {
+            return Responses.fail("请先登录后再发布视频");
+        }
+        VideoService.ParsedUrl parsed;
+        try {
+            parsed = videoService.parseUrl(url);
+        } catch (IllegalArgumentException e) {
+            return Responses.fail(e.getMessage());
+        }
+        // url 唯一：重复发布同一链接给出明确提示
+        Long exist = videoMapper.selectCount(new LambdaQueryWrapper<Video>().eq(Video::getUrl, url.trim()));
+        if (exist != null && exist > 0) {
+            return Responses.fail("该视频链接已发布过，请勿重复发布");
+        }
+        Video video = new Video();
+        video.setTitle(title.trim());
+        video.setDescription(Responses.stringValue(body, "description"));
+        video.setUrl(url.trim());
+        video.setEmbedUrl(parsed.embedUrl());
+        video.setSourceType(parsed.sourceType());
+        video.setCategoryId(Responses.longValue(body, "categoryId"));
+        video.setAuthorId(authorId);
+        video.setDuration(Responses.stringValue(body, "duration"));
+        Object isShort = body.get("isShort");
+        video.setIsShort(isShort instanceof Number n ? n.intValue()
+                : (Boolean.TRUE.equals(isShort) ? 1 : 0));
+        String gradient = Responses.stringValue(body, "coverGradient");
+        video.setCoverGradient(gradient == null || gradient.isBlank()
+                ? "linear-gradient(135deg, #667eea 0%, #764ba2 100%)" : gradient);
+        video.setViewCount(0);
+        video.setLikeCount(0);
+        video.setFavoriteCount(0);
+        video.setCommentCount(0);
+        video.setShareCount(0);
+        video.setStatus(1);
+        videoMapper.insert(video);
+
+        // 标签：不存在则创建并关联
+        Object tagsObj = body.get("tags");
+        if (tagsObj instanceof List<?> tagList) {
+            for (Object t : tagList) {
+                if (t == null || t.toString().isBlank()) {
+                    continue;
+                }
+                String name = t.toString().trim();
+                Tag tag = tagMapper.findByName(name);
+                if (tag == null) {
+                    tag = new Tag(name, "#409EFF");
+                    tagMapper.insert(tag);
+                }
+                jdbcTemplate.update("INSERT IGNORE INTO video_tags (video_id, tag_id) VALUES (?, ?)",
+                        video.getId(), tag.getId());
+            }
+        }
+        videoService.fillVideos(List.of(video), authorId);
+        // 通知关注者：你关注的作者发布了新视频
+        notificationService.notifyFollowers(authorId, "关注的作者发布了新视频",
+                video.getTitle(), "video", video.getId());
+        behaviorService.record(authorId, "publish", "video", video.getId());
+        return Responses.ok("发布成功", video);
+    }
+
+    @PostMapping("/{id}/like")
+    public ResponseEntity<Map<String, Object>> like(@PathVariable Long id,
+                                                    @RequestBody(required = false) Map<String, Object> body) {
+        Video video = videoMapper.selectById(id);
+        if (video == null) {
+            return Responses.fail("视频不存在");
+        }
+        Long userId = Responses.longValue(body, "userId");
+        if (userId == null) {
+            // 兼容旧式无 userId 点赞：原子 +1
+            videoMapper.update(null, new LambdaUpdateWrapper<Video>()
+                    .eq(Video::getId, id)
+                    .setSql("like_count = COALESCE(like_count, 0) + 1"));
+            Video fresh = videoMapper.selectById(id);
+            return Responses.ok(Map.of("liked", true,
+                    "likeCount", fresh.getLikeCount() == null ? 0 : fresh.getLikeCount()));
+        }
+        boolean liked = socialService.toggle("video_likes", "video_id", userId, id);
+        videoMapper.update(null, new LambdaUpdateWrapper<Video>()
+                .eq(Video::getId, id)
+                .setSql(liked ? "like_count = COALESCE(like_count, 0) + 1"
+                        : "like_count = GREATEST(COALESCE(like_count, 0) - 1, 0)"));
+        Video fresh = videoMapper.selectById(id);
+        if (liked) {
+            notificationService.notify(video.getAuthorId(), userId, "like",
+                    "有人点赞了你的视频", video.getTitle(), "video", id);
+            behaviorService.record(userId, "like", "video", id);
+        }
+        return Responses.ok(Map.of("liked", liked,
+                "likeCount", fresh.getLikeCount() == null ? 0 : fresh.getLikeCount()));
+    }
+
+    @PostMapping("/{id}/favorite")
+    public ResponseEntity<Map<String, Object>> favorite(@PathVariable Long id,
+                                                        @RequestBody(required = false) Map<String, Object> body) {
+        Video video = videoMapper.selectById(id);
+        if (video == null) {
+            return Responses.fail("视频不存在");
+        }
+        Long userId = Responses.longValue(body, "userId");
+        if (userId == null) {
+            return Responses.fail("请先登录后再收藏");
+        }
+        boolean favorited = socialService.toggle("video_favorites", "video_id", userId, id);
+        videoMapper.update(null, new LambdaUpdateWrapper<Video>()
+                .eq(Video::getId, id)
+                .setSql(favorited ? "favorite_count = COALESCE(favorite_count, 0) + 1"
+                        : "favorite_count = GREATEST(COALESCE(favorite_count, 0) - 1, 0)"));
+        Video fresh = videoMapper.selectById(id);
+        if (favorited) {
+            notificationService.notify(video.getAuthorId(), userId, "favorite",
+                    "有人收藏了你的视频", video.getTitle(), "video", id);
+            behaviorService.record(userId, "favorite", "video", id);
+        }
+        return Responses.ok(Map.of("favorited", favorited,
+                "favoriteCount", fresh.getFavoriteCount() == null ? 0 : fresh.getFavoriteCount()));
+    }
+
+    @PostMapping("/{id}/share")
+    public ResponseEntity<Map<String, Object>> share(@PathVariable Long id,
+                                                     @RequestBody(required = false) Map<String, Object> body) {
+        int updated = videoMapper.update(null, new LambdaUpdateWrapper<Video>()
+                .eq(Video::getId, id)
+                .setSql("share_count = COALESCE(share_count, 0) + 1"));
+        if (updated == 0) {
+            return Responses.fail("视频不存在");
+        }
+        Video fresh = videoMapper.selectById(id);
+        behaviorService.record(Responses.longValue(body, "userId"), "share", "video", id);
+        return Responses.ok(Map.of("shareCount",
+                fresh.getShareCount() == null ? 0 : fresh.getShareCount()));
+    }
+
+    @GetMapping("/{id}/related")
+    public ResponseEntity<Map<String, Object>> related(@PathVariable Long id,
+                                                       @RequestParam(defaultValue = "6") int limit) {
+        Video video = videoMapper.selectById(id);
+        if (video == null) {
+            return Responses.fail("视频不存在");
+        }
+        int lim = Math.max(1, Math.min(limit, 20));
+        Set<Long> pickedIds = new LinkedHashSet<>();
+        List<Video> related = new ArrayList<>();
+        // 同分类优先
+        if (video.getCategoryId() != null) {
+            List<Video> sameCategory = videoMapper.selectList(new LambdaQueryWrapper<Video>()
+                    .eq(Video::getStatus, 1)
+                    .eq(Video::getCategoryId, video.getCategoryId())
+                    .ne(Video::getId, id)
+                    .orderByDesc(Video::getViewCount)
+                    .last("LIMIT " + lim));
+            for (Video v : sameCategory) {
+                if (pickedIds.add(v.getId())) {
+                    related.add(v);
+                }
+            }
+        }
+        // 同标签补充
+        if (related.size() < lim) {
+            List<Long> tagVideoIds = jdbcTemplate.queryForList(
+                    "SELECT DISTINCT vt2.video_id FROM video_tags vt1 "
+                            + "JOIN video_tags vt2 ON vt2.tag_id = vt1.tag_id "
+                            + "WHERE vt1.video_id = ? AND vt2.video_id <> ?",
+                    Long.class, id, id);
+            tagVideoIds.removeAll(pickedIds);
+            if (!tagVideoIds.isEmpty()) {
+                List<Video> sameTag = videoMapper.selectList(new LambdaQueryWrapper<Video>()
+                        .eq(Video::getStatus, 1)
+                        .in(Video::getId, tagVideoIds)
+                        .orderByDesc(Video::getViewCount)
+                        .last("LIMIT " + (lim - related.size())));
+                for (Video v : sameTag) {
+                    if (pickedIds.add(v.getId())) {
+                        related.add(v);
+                    }
+                }
+            }
+        }
+        // 不足补热门
+        if (related.size() < lim) {
+            LambdaQueryWrapper<Video> hot = new LambdaQueryWrapper<Video>()
+                    .eq(Video::getStatus, 1)
+                    .ne(Video::getId, id)
+                    .orderByDesc(Video::getViewCount)
+                    .orderByDesc(Video::getLikeCount)
+                    .last("LIMIT " + (lim - related.size()));
+            if (!pickedIds.isEmpty()) {
+                hot.notIn(Video::getId, pickedIds);
+            }
+            related.addAll(videoMapper.selectList(hot));
+        }
+        videoService.fillVideos(related, null);
+        return Responses.ok(related);
+    }
+
+    @GetMapping("/{id}/comments")
+    public ResponseEntity<Map<String, Object>> comments(@PathVariable Long id) {
+        List<VideoComment> comments = videoCommentMapper.selectList(new LambdaQueryWrapper<VideoComment>()
+                .eq(VideoComment::getVideoId, id)
+                .eq(VideoComment::getStatus, 1)
+                .orderByAsc(VideoComment::getCreatedAt));
+        fillCommentUsers(comments);
+        return Responses.ok(comments);
+    }
+
+    @PostMapping("/{id}/comments")
+    public ResponseEntity<Map<String, Object>> createComment(@PathVariable Long id,
+                                                             @RequestBody Map<String, Object> body) {
+        Video video = videoMapper.selectById(id);
+        if (video == null) {
+            return Responses.fail("视频不存在");
+        }
+        Long userId = Responses.longValue(body, "userId");
+        String content = Responses.stringValue(body, "content");
+        if (userId == null) {
+            return Responses.fail("请先登录后再评论");
+        }
+        if (content == null || content.isBlank()) {
+            return Responses.fail("评论内容不能为空");
+        }
+        Long parentId = Responses.longValue(body, "parentId");
+        VideoComment comment = new VideoComment();
+        comment.setVideoId(id);
+        comment.setUserId(userId);
+        comment.setContent(content.trim());
+        comment.setParentId(parentId == null ? 0L : parentId);
+        comment.setStatus(1);
+        videoCommentMapper.insert(comment);
+        videoMapper.update(null, new LambdaUpdateWrapper<Video>()
+                .eq(Video::getId, id)
+                .setSql("comment_count = COALESCE(comment_count, 0) + 1"));
+
+        // 通知：回复通知被回复者，顶级评论通知视频作者
+        if (comment.getParentId() > 0) {
+            VideoComment parent = videoCommentMapper.selectById(comment.getParentId());
+            if (parent != null) {
+                notificationService.notify(parent.getUserId(), userId, "reply",
+                        "有人回复了你的评论", comment.getContent(), "video", id);
+            }
+        } else {
+            notificationService.notify(video.getAuthorId(), userId, "comment",
+                    "有人评论了你的视频", comment.getContent(), "video", id);
+        }
+        behaviorService.record(userId, "comment", "video", id);
+        fillCommentUsers(List.of(comment));
+        return Responses.ok("评论成功", comment);
+    }
+
+    @DeleteMapping("/comment/{commentId}")
+    public ResponseEntity<Map<String, Object>> deleteComment(@PathVariable Long commentId) {
+        VideoComment comment = videoCommentMapper.selectById(commentId);
+        if (comment == null) {
+            return Responses.fail("评论不存在");
+        }
+        videoCommentMapper.deleteById(commentId);
+        videoMapper.update(null, new LambdaUpdateWrapper<Video>()
+                .eq(Video::getId, comment.getVideoId())
+                .setSql("comment_count = GREATEST(COALESCE(comment_count, 0) - 1, 0)"));
+        return Responses.ok("删除成功", null);
+    }
+
+    @GetMapping("/author/{authorId}")
+    public ResponseEntity<Map<String, Object>> authorVideos(@PathVariable Long authorId,
+                                                            @RequestParam(required = false) Long userId) {
+        List<Video> videos = videoMapper.selectList(new LambdaQueryWrapper<Video>()
+                .eq(Video::getStatus, 1)
+                .eq(Video::getAuthorId, authorId)
+                .orderByDesc(Video::getCreatedAt));
+        videoService.fillVideos(videos, userId);
+        return Responses.ok(videos);
+    }
+
+    private void fillCommentUsers(List<VideoComment> comments) {
+        List<Long> userIds = comments.stream().map(VideoComment::getUserId)
+                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (userIds.isEmpty()) {
+            return;
+        }
+        Map<Long, com.example.campusblog.entity.User> users = userMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(com.example.campusblog.entity.User::getId, u -> u));
+        for (VideoComment c : comments) {
+            com.example.campusblog.entity.User u = users.get(c.getUserId());
+            if (u != null) {
+                c.setUserName(u.getNickname() != null ? u.getNickname() : u.getUsername());
+                c.setUserAvatar(u.getAvatar());
+            }
+        }
+    }
+}

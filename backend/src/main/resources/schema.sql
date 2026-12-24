@@ -86,3 +86,123 @@ CREATE TABLE IF NOT EXISTS follows (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='关注表';
 
 -- 测试账号密码均为 123456（BCrypt 哈希，与后端 BCryptPasswordEncoder 对应）
+
+-- ================= v2.0.0 新增表 =================
+
+CREATE TABLE IF NOT EXISTS videos (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '视频ID',
+    title VARCHAR(200) NOT NULL COMMENT '视频标题',
+    description VARCHAR(1000) COMMENT '视频简介',
+    url VARCHAR(1000) NOT NULL UNIQUE COMMENT '视频原始链接',
+    embed_url VARCHAR(1000) COMMENT '嵌入播放地址',
+    source_type VARCHAR(20) COMMENT '来源类型(bilibili/youtube/mp4)',
+    cover_gradient VARCHAR(200) COMMENT '封面渐变(CSS渐变字符串)',
+    category_id BIGINT COMMENT '分类ID',
+    author_id BIGINT COMMENT '作者用户ID',
+    duration VARCHAR(20) COMMENT '时长(如 09:56)',
+    is_short TINYINT DEFAULT 0 COMMENT '是否短视频(0:否,1:是)',
+    view_count INT DEFAULT 0 COMMENT '浏览次数',
+    like_count INT DEFAULT 0 COMMENT '点赞次数',
+    favorite_count INT DEFAULT 0 COMMENT '收藏次数',
+    comment_count INT DEFAULT 0 COMMENT '评论次数',
+    share_count INT DEFAULT 0 COMMENT '分享次数',
+    status INT DEFAULT 1 COMMENT '状态(0:禁用,1:启用)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
+    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='视频表';
+
+CREATE TABLE IF NOT EXISTS video_comments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '评论ID',
+    video_id BIGINT NOT NULL COMMENT '视频ID',
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    content TEXT NOT NULL COMMENT '评论内容',
+    parent_id BIGINT DEFAULT 0 COMMENT '父评论ID(0表示顶级评论)',
+    status INT DEFAULT 1 COMMENT '状态(0:禁用,1:启用)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='视频评论表';
+
+CREATE TABLE IF NOT EXISTS video_likes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '点赞ID',
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    video_id BIGINT NOT NULL COMMENT '视频ID',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY uk_user_video_like (user_id, video_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='视频点赞表';
+
+CREATE TABLE IF NOT EXISTS video_favorites (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '收藏ID',
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    video_id BIGINT NOT NULL COMMENT '视频ID',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY uk_user_video_favorite (user_id, video_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='视频收藏表';
+
+CREATE TABLE IF NOT EXISTS video_tags (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '关联ID',
+    video_id BIGINT NOT NULL COMMENT '视频ID',
+    tag_id BIGINT NOT NULL COMMENT '标签ID',
+    UNIQUE KEY uk_video_tag (video_id, tag_id),
+    FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='视频标签关联表';
+
+CREATE TABLE IF NOT EXISTS article_likes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '点赞ID',
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    article_id BIGINT NOT NULL COMMENT '文章ID',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY uk_user_article_like (user_id, article_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='文章点赞表';
+
+CREATE TABLE IF NOT EXISTS article_favorites (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '收藏ID',
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    article_id BIGINT NOT NULL COMMENT '文章ID',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY uk_user_article_favorite (user_id, article_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='文章收藏表';
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '通知ID',
+    user_id BIGINT NOT NULL COMMENT '接收者用户ID',
+    actor_id BIGINT COMMENT '触发者用户ID',
+    type VARCHAR(30) NOT NULL COMMENT '类型(comment/reply/like/favorite/follow/subscription)',
+    title VARCHAR(200) COMMENT '通知标题',
+    content VARCHAR(500) COMMENT '通知内容',
+    target_type VARCHAR(20) COMMENT '目标类型(article/video/user)',
+    target_id BIGINT COMMENT '目标ID',
+    is_read TINYINT DEFAULT 0 COMMENT '是否已读(0:未读,1:已读)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='通知表';
+
+CREATE TABLE IF NOT EXISTS behavior_events (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '事件ID',
+    user_id BIGINT COMMENT '用户ID(可空)',
+    event_type VARCHAR(30) NOT NULL COMMENT '事件类型(like/favorite/comment/search/follow等)',
+    target_type VARCHAR(20) COMMENT '目标类型(article/video/user)',
+    target_id BIGINT COMMENT '目标ID',
+    keyword VARCHAR(200) COMMENT '搜索关键词',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户行为事件表';
+
+CREATE TABLE IF NOT EXISTS search_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '搜索ID',
+    keyword VARCHAR(200) NOT NULL COMMENT '搜索关键词',
+    user_id BIGINT COMMENT '用户ID(可空)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='搜索日志表';

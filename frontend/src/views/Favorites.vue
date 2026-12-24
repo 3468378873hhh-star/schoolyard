@@ -1,0 +1,130 @@
+<template>
+  <div class="favorites-page">
+    <h1 class="page-title">⭐ 我的收藏</h1>
+    <p class="page-subtitle">收藏过的文章与视频都在这里</p>
+
+    <div class="channel-tabs">
+      <button class="tab-btn" :class="{ active: activeTab === 'articles' }" @click="activeTab = 'articles'">
+        文章收藏（{{ articles.length }}）
+      </button>
+      <button class="tab-btn" :class="{ active: activeTab === 'videos' }" @click="activeTab = 'videos'">
+        视频收藏（{{ videos.length }}）
+      </button>
+    </div>
+
+    <div v-if="loading" class="empty-tip">加载中...</div>
+    <template v-else-if="activeTab === 'articles'">
+      <div v-if="articles.length" class="article-list">
+        <ArticleCard
+          v-for="article in articles"
+          :key="article.id"
+          :article="article"
+          :category-name="getCategoryName(article.categoryId)"
+        />
+      </div>
+      <div v-else class="empty-tip">
+        还没有收藏的文章，<router-link to="/">去首页逛逛</router-link>
+      </div>
+    </template>
+    <template v-else>
+      <div v-if="videos.length" class="video-grid">
+        <VideoCard v-for="video in videos" :key="video.id" :video="video" />
+      </div>
+      <div v-else class="empty-tip">
+        还没有收藏的视频，<router-link to="/videos">去视频页逛逛</router-link>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import ArticleCard from '../components/ArticleCard.vue'
+import VideoCard from '../components/VideoCard.vue'
+import { getFavoriteArticles, getFavoriteVideos } from '../api/social'
+import { getCategories } from '../api/category'
+import { getCurrentUser } from '../utils'
+
+const router = useRouter()
+const currentUser = ref(getCurrentUser())
+const activeTab = ref('articles')
+const articles = ref([])
+const videos = ref([])
+const categories = ref([])
+const loading = ref(true)
+
+const getCategoryName = (categoryId) => categories.value.find((c) => c.id === categoryId)?.name || ''
+
+onMounted(async () => {
+  if (!currentUser.value) {
+    ElMessage.warning('请先登录后查看我的收藏')
+    router.push('/login')
+    return
+  }
+  try {
+    const [articleRes, videoRes, categoryRes] = await Promise.allSettled([
+      getFavoriteArticles(currentUser.value.id),
+      getFavoriteVideos(currentUser.value.id),
+      getCategories()
+    ])
+    if (articleRes.status === 'fulfilled' && articleRes.value.success) {
+      articles.value = articleRes.value.data || []
+    }
+    if (videoRes.status === 'fulfilled' && videoRes.value.success) {
+      videos.value = videoRes.value.data || []
+    }
+    if (categoryRes.status === 'fulfilled' && categoryRes.value.success) {
+      categories.value = categoryRes.value.data || []
+    }
+  } finally {
+    loading.value = false
+  }
+})
+</script>
+
+<style scoped>
+.channel-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.tab-btn {
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+  padding: 12px 22px;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  font-family: inherit;
+  transition: all 0.2s;
+}
+.tab-btn:hover {
+  color: var(--md-on-surface);
+}
+.tab-btn.active {
+  color: var(--md-primary);
+  border-bottom-color: var(--md-primary);
+}
+.article-list {
+  display: grid;
+  gap: 18px;
+  max-width: 900px;
+}
+.video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 22px;
+}
+@media (max-width: 640px) {
+  .video-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+  }
+}
+</style>

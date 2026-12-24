@@ -22,4 +22,13 @@ public interface ArticleService extends IService<Article> {
     int like(Long id);
 
     List<Article> search(String keyword);
+
+    /** 批量填充作者昵称/头像（v2.0.0：搜索/推荐/收藏列表复用） */
+    void fillAuthorInfo(java.util.Collection<Article> articles);
+
+    /** 原子增减点赞数（delta 为 +1/-1，不低于 0），返回最新点赞数；文章不存在返回 -1 */
+    int adjustLikeCount(Long id, int delta);
+
+    /** 原子自增评论数（v2.0.0：发表评论后调用） */
+    void incrementCommentCount(Long id);
 }

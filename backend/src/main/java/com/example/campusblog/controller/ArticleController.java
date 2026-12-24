@@ -3,6 +3,10 @@ package com.example.campusblog.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.example.campusblog.entity.Article;
 import com.example.campusblog.service.ArticleService;
+import com.example.campusblog.service.BehaviorService;
+import com.example.campusblog.service.NotificationService;
+import com.example.campusblog.service.SocialService;
+import com.example.campusblog.util.Responses;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,9 +19,16 @@ import java.util.Map;
 public class ArticleController {
 
     private final ArticleService articleService;
+    private final SocialService socialService;
+    private final NotificationService notificationService;
+    private final BehaviorService behaviorService;
 
-    public ArticleController(ArticleService articleService) {
+    public ArticleController(ArticleService articleService, SocialService socialService,
+                             NotificationService notificationService, BehaviorService behaviorService) {
         this.articleService = articleService;
+        this.socialService = socialService;
+        this.notificationService = notificationService;
+        this.behaviorService = behaviorService;
     }
 
     @GetMapping
@@ -46,25 +57,79 @@ public class ArticleController {
         return ResponseEntity.ok(result);
     }
 
+    /**
+     * 点赞：body 带 userId 时切换点赞（记录 article_likes、通知作者）；
+     * 无 userId 时保持旧行为（原子 +1）。
+     */
     @PostMapping("/{id}/like")
-    public ResponseEntity<Map<String, Object>> like(@PathVariable Long id) {
-        Map<String, Object> result = new HashMap<>();
-        int likeCount = articleService.like(id);
-        if (likeCount >= 0) {
-            result.put("success", true);
-            result.put("data", Map.of("id", id, "likeCount", likeCount));
-        } else {
-            result.put("success", false);
-            result.put("message", "文章不存在");
+    public ResponseEntity<Map<String, Object>> like(@PathVariable Long id,
+                                                    @RequestBody(required = false) Map<String, Object> body) {
+        Long userId = Responses.longValue(body, "userId");
+        if (userId == null) {
+            Map<String, Object> result = new HashMap<>();
+            int likeCount = articleService.like(id);
+            if (likeCount >= 0) {
+                result.put("success", true);
+                result.put("data", Map.of("id", id, "liked", true, "likeCount", likeCount));
+            } else {
+                result.put("success", false);
+                result.put("message", "文章不存在");
+            }
+            return ResponseEntity.ok(result);
         }
-        return ResponseEntity.ok(result);
+        Article article = articleService.getById(id);
+        if (article == null) {
+            return Responses.fail("文章不存在");
+        }
+        boolean liked = socialService.toggle("article_likes", "article_id", userId, id);
+        int likeCount = articleService.adjustLikeCount(id, liked ? 1 : -1);
+        if (liked) {
+            notificationService.notify(article.getAuthorId(), userId, "like",
+                    "有人点赞了你的文章", article.getTitle(), "article", id);
+            behaviorService.record(userId, "like", "article", id);
+        }
+        return Responses.ok(Map.of("id", id, "liked", liked, "likeCount", likeCount));
+    }
+
+    /** 收藏切换（v2.0.0）：通知作者，favoriteCount 查表计数 */
+    @PostMapping("/{id}/favorite")
+    public ResponseEntity<Map<String, Object>> favorite(@PathVariable Long id,
+                                                        @RequestBody(required = false) Map<String, Object> body) {
+        Long userId = Responses.longValue(body, "userId");
+        if (userId == null) {
+            return Responses.fail("请先登录后再收藏");
+        }
+        Article article = articleService.getById(id);
+        if (article == null) {
+            return Responses.fail("文章不存在");
+        }
+        boolean favorited = socialService.toggle("article_favorites", "article_id", userId, id);
+        if (favorited) {
+            notificationService.notify(article.getAuthorId(), userId, "favorite",
+                    "有人收藏了你的文章", article.getTitle(), "article", id);
+            behaviorService.record(userId, "favorite", "article", id);
+        }
+        int favoriteCount = socialService.countByTarget("article_favorites", "article_id", id);
+        return Responses.ok(Map.of("id", id, "favorited", favorited, "favoriteCount", favoriteCount));
+    }
+
+    /** 当前用户对文章的点赞/收藏状态（v2.0.0） */
+    @GetMapping("/{id}/state")
+    public ResponseEntity<Map<String, Object>> state(@PathVariable Long id,
+                                                     @RequestParam(required = false) Long userId) {
+        if (userId == null) {
+            return Responses.ok(Map.of("liked", false, "favorited", false));
+        }
+        boolean liked = socialService.exists("article_likes", "article_id", userId, id);
+        boolean favorited = socialService.exists("article_favorites", "article_id", userId, id);
+        return Responses.ok(Map.of("liked", liked, "favorited", favorited));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id) {
         Map<String, Object> result = new HashMap<>();
         Article article = articleService.findByIdWithView(id);
-        
+
         if (article != null) {
             result.put("success", true);
             result.put("data", article);
@@ -72,7 +137,7 @@ public class ArticleController {
             result.put("success", false);
             result.put("message", "文章不存在");
         }
-        
+
         return ResponseEntity.ok(result);
     }
 
@@ -82,10 +147,19 @@ public class ArticleController {
         article.setViewCount(0);
         article.setLikeCount(0);
         article.setCommentCount(0);
-        
+
         boolean success = articleService.save(article);
         result.put("success", success);
         result.put("message", success ? "创建成功" : "创建失败");
+        if (success) {
+            result.put("data", article);
+            // 通知关注者：你关注的作者发布了新文章（v2.0.0）
+            if (article.getAuthorId() != null) {
+                notificationService.notifyFollowers(article.getAuthorId(),
+                        "关注的作者发布了新文章", article.getTitle(), "article", article.getId());
+                behaviorService.record(article.getAuthorId(), "publish", "article", article.getId());
+            }
+        }
         return ResponseEntity.ok(result);
     }
 
@@ -93,7 +167,7 @@ public class ArticleController {
     public ResponseEntity<Map<String, Object>> update(@PathVariable Long id, @RequestBody Article article) {
         Map<String, Object> result = new HashMap<>();
         article.setId(id);
-        
+
         boolean success = articleService.updateById(article);
         result.put("success", success);
         result.put("message", success ? "更新成功" : "更新失败");
@@ -103,7 +177,7 @@ public class ArticleController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id) {
         Map<String, Object> result = new HashMap<>();
-        
+
         boolean success = articleService.removeById(id);
         result.put("success", success);
         result.put("message", success ? "删除成功" : "删除失败");

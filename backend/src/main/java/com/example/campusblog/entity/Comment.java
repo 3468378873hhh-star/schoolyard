@@ -31,6 +31,14 @@ public class Comment {
     @TableField("updated_at")
     private LocalDateTime updatedAt;
 
+    /** 评论者昵称（关联 users 表填充，不对应 comments 列，v2.0.0） */
+    @TableField(exist = false)
+    private String userName;
+
+    /** 评论者头像（关联 users 表填充，不对应 comments 列，v2.0.0） */
+    @TableField(exist = false)
+    private String userAvatar;
+
     public Long getId() {
         return id;
     }
@@ -93,5 +101,21 @@ public class Comment {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getUserName() {
+        return userName;
+    }
+
+    public void setUserName(String userName) {
+        this.userName = userName;
+    }
+
+    public String getUserAvatar() {
+        return userAvatar;
+    }
+
+    public void setUserAvatar(String userAvatar) {
+        this.userAvatar = userAvatar;
     }
 }
