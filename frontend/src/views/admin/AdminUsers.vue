@@ -6,9 +6,9 @@
     
     <el-table :data="users" border style="width: 100%; margin-top: 20px;">
       <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column prop="username" label="用户名" />
-      <el-table-column prop="nickname" label="昵称" />
-      <el-table-column prop="email" label="邮箱" />
+      <el-table-column prop="username" label="用户名" min-width="160" show-overflow-tooltip />
+      <el-table-column prop="nickname" label="昵称" min-width="160" show-overflow-tooltip />
+      <!-- 邮箱为隐私字段，公开接口不再返回（v2.5.0），后台列表亦不展示 -->
       <el-table-column prop="role" label="角色" width="100">
         <template #default="scope">
           <span :class="scope.row.role === 1 ? 'role-admin' : 'role-user'">
@@ -23,7 +23,7 @@
           </span>
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="180" />
+      <el-table-column prop="createdAt" label="创建时间" width="170" :formatter="fmtTime" />
     </el-table>
   </div>
 </template>
@@ -31,6 +31,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { getUserById } from '../../api/user'
+import { formatDateTime } from '../../utils'
+const fmtTime = (_row, _col, value) => formatDateTime(value)
 
 const users = ref([])
 
@@ -54,7 +56,7 @@ const loadUsers = async () => {
 
 <style scoped>
 .admin-users {
-  background: white;
+  background: var(--md-surface-container-low);
   padding: 20px;
   border-radius: 10px;
 }

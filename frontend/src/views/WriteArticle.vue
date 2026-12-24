@@ -108,7 +108,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getCategories } from '../api/category'
 import { createArticle } from '../api/article'
-import { getCurrentUser, formatTime, debounce, escapeHtml } from '../utils'
+import { getCurrentUser, formatTime, debounce, escapeHtml, sanitizeHtml } from '../utils'
 
 const router = useRouter()
 const currentUser = ref(getCurrentUser())
@@ -138,7 +138,7 @@ const wordCount = computed(() => stripHtml(form.content).replace(/\s/g, '').leng
 // 预览：含 HTML 标签时按 HTML 渲染，纯文本转义后按段落展示
 const previewHtml = computed(() => {
   const content = form.content || ''
-  if (/<[a-z][\s\S]*>/i.test(content)) return content
+  if (/<[a-z][\s\S]*>/i.test(content)) return sanitizeHtml(content)
   return content
     .split(/\n{2,}/)
     .map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)

@@ -85,6 +85,38 @@ public class SearchController {
             @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
+        // 公共结果缓存 45s（v2.5.0）：无 userId 个性化时命中缓存，避免全量 BM25 重算；
+        // 搜索日志/行为仍每次记录。文章/视频写操作会失效 NS_SEARCH。
+        if (userId == null) {
+            String key = "kw=" + (keyword == null ? "" : keyword.trim().toLowerCase())
+                    + "&cat=" + categoryId + "&tag=" + tagId + "&sort=" + sort
+                    + "&type=" + type + "&page=" + page + "&size=" + size;
+            Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_SEARCH, key, 45,
+                    new TypeReference<Map<String, Object>>() {
+                    }, () -> doSearch(keyword, categoryId, tagId, sort, type, null, page, size));
+            recordSearch(keyword, null);
+            return ResponseEntity.ok(cached);
+        }
+        return ResponseEntity.ok(
+                doSearch(keyword, categoryId, tagId, sort, type, userId, page, size));
+    }
+
+    private void recordSearch(String keyword, Long userId) {
+        if (keyword == null || keyword.isBlank()) {
+            return;
+        }
+        try {
+            jdbcTemplate.update("INSERT INTO search_logs (keyword, user_id) VALUES (?, ?)",
+                    keyword.trim().length() > 200 ? keyword.trim().substring(0, 200) : keyword.trim(),
+                    userId);
+        } catch (Exception ignored) {
+        }
+        behaviorService.record(userId, "search", null, null, keyword.trim());
+    }
+
+    private Map<String, Object> doSearch(String keyword, Long categoryId, Long tagId,
+                                         String sort, String type, Long userId,
+                                         int page, int size) {
         List<String> words = splitWords(keyword);
         // 查询词项：每个关键词分词（中文 2-gram + 英文单词）后去重
         Set<String> queryTerms = new LinkedHashSet<>();
@@ -92,15 +124,8 @@ public class SearchController {
             queryTerms.addAll(TextTokens.tokenize(w, null));
         }
 
-        // 记录搜索日志与行为（旁路，失败不影响搜索）
-        if (keyword != null && !keyword.isBlank()) {
-            try {
-                jdbcTemplate.update("INSERT INTO search_logs (keyword, user_id) VALUES (?, ?)",
-                        keyword.trim().length() > 200 ? keyword.trim().substring(0, 200) : keyword.trim(),
-                        userId);
-            } catch (Exception ignored) {
-            }
-            behaviorService.record(userId, "search", null, null, keyword.trim());
+        if (userId != null) {
+            recordSearch(keyword, userId);
         }
 
         List<Article> articles = new ArrayList<>();
@@ -109,7 +134,7 @@ public class SearchController {
             LambdaQueryWrapper<Article> aw = new LambdaQueryWrapper<Article>()
                     .eq(Article::getStatus, 1)
                     .eq(categoryId != null, Article::getCategoryId, categoryId)
-                    .last("LIMIT 500");
+                    .orderByDesc(Article::getViewCount).last("LIMIT 300");
             if (tagId != null) {
                 List<Long> ids = jdbcTemplate.queryForList(
                         "SELECT article_id FROM article_tags WHERE tag_id = ?", Long.class, tagId);
@@ -125,7 +150,7 @@ public class SearchController {
             LambdaQueryWrapper<Video> vw = new LambdaQueryWrapper<Video>()
                     .eq(Video::getStatus, 1)
                     .eq(categoryId != null, Video::getCategoryId, categoryId)
-                    .last("LIMIT 500");
+                    .orderByDesc(Video::getViewCount).last("LIMIT 300");
             if (tagId != null) {
                 List<Long> ids = jdbcTemplate.queryForList(
                         "SELECT video_id FROM video_tags WHERE tag_id = ?", Long.class, tagId);
@@ -180,9 +205,13 @@ public class SearchController {
         sortArticles(articles, articleScores, sort);
         sortVideos(videos, videoScores, sort);
 
-        int total = articles.size() + videos.size();
+        int articleTotal = articles.size();
+        int videoTotal = videos.size();
+        int total = articleTotal + videoTotal;
         List<Article> pageArticles = slice(articles, page, size);
         List<Video> pageVideos = slice(videos, page, size);
+        // 列表卡片不需要正文，响应中去掉以减小体积（v2.5.0）
+        pageArticles.forEach(a -> a.setContent(null));
         articleService.fillAuthorInfo(pageArticles);
         videoService.fillVideos(pageVideos, userId);
 
@@ -190,13 +219,16 @@ public class SearchController {
         data.put("articles", pageArticles);
         data.put("videos", pageVideos);
         data.put("total", total);
+        // 分组总数（v2.5.0）：前端分组标题用真实总数，避免与总计差数
+        data.put("articleTotal", articleTotal);
+        data.put("videoTotal", videoTotal);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("success", true);
         body.put("data", data);
         body.put("total", total);
         body.put("page", page);
         body.put("size", size);
-        return ResponseEntity.ok(body);
+        return body;
     }
 
     /** 搜索建议：匹配文章/视频标题与标签名（支持拼音首字母/全拼），最多 8 条 */
@@ -318,13 +350,35 @@ public class SearchController {
             return 0;
         }
         double score = 0;
+        int matchedTerms = 0;
         for (String term : queryTerms) {
             double tf = doc.tf().getOrDefault(term, 0.0);
             if (tf <= 0) {
                 continue;
             }
+            matchedTerms++;
             double norm = 1 - BM25_B + BM25_B * doc.length() / Math.max(1, avgdl);
             score += idf.getOrDefault(term, 0.0) * tf * (BM25_K1 + 1) / (tf + BM25_K1 * norm);
+        }
+        // 覆盖率惩罚（v2.5.0）：多词查询只命中少数 2-gram 的弱相关文档降权，
+        // 避免仅靠单个常见词（如「生活」）排到强相关结果前面
+        if (!queryTerms.isEmpty() && matchedTerms > 0) {
+            double coverage = (double) matchedTerms / queryTerms.size();
+            score *= 0.35 + 0.65 * coverage;
+        }
+        // 短语精确命中加分：标题 > 标签 > 原文
+        for (String word : words) {
+            String w = word.toLowerCase();
+            if (w.length() < 2) {
+                continue;
+            }
+            if (doc.title().toLowerCase().contains(w)) {
+                score += 3.0;
+            } else if (doc.tags().stream().anyMatch(t -> t.toLowerCase().contains(w))) {
+                score += 2.0;
+            } else if (doc.rawText().contains(w)) {
+                score += 0.8;
+            }
         }
         for (String word : words) {
             if (Pinyin.isPinyinQuery(word)) {
@@ -339,7 +393,7 @@ public class SearchController {
         if (score <= 0) {
             for (String word : words) {
                 if (doc.rawText().contains(word.toLowerCase())) {
-                    score = 0.1;
+                    score = 0.01; // 仅子串兜底召回，排在所有真实相关结果之后
                     break;
                 }
             }

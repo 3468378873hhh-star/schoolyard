@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.LocalDateTime;
 
@@ -14,8 +15,12 @@ public class User {
     
     private String username;
     
+    // 隐私（v2.5.0）：密码/邮箱为 null 时不出现在 JSON 中，
+    // 公开接口置 null 后响应里完全不含这两个字段；登录/注册响应保留本人邮箱
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private String password;
-    
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private String email;
     
     private String avatar;

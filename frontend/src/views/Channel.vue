@@ -1,6 +1,14 @@
 <template>
   <div class="channel-page">
-    <div v-if="loading" class="empty-tip">加载中...</div>
+    <div v-if="loading" class="skeleton-list" aria-label="频道加载中">
+      <div class="skeleton-card">
+        <div class="skeleton-lines">
+          <div class="skeleton-line title"></div>
+          <div class="skeleton-line short"></div>
+          <div class="skeleton-line"></div>
+        </div>
+      </div>
+    </div>
     <template v-else>
       <!-- 频道横幅 -->
       <div class="channel-banner" :style="gradientStyle(null, channelId)"></div>
@@ -133,6 +141,8 @@ const loadChannel = async (id) => {
     channel.value = { user: {} }
   }
   await Promise.allSettled([loadVideos(id), loadArticles(id)])
+  // 默认打开有内容的页签（v2.5.0）：无视频有文章时默认文章页签
+  activeTab.value = videos.value.length || !articles.value.length ? 'videos' : 'articles'
   loading.value = false
 }
 
@@ -223,6 +233,8 @@ watch(() => route.params.id, (id) => {
   padding: 0 28px;
   margin-top: -48px;
   flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
 }
 .channel-avatar {
   border: 5px solid var(--md-surface);
@@ -231,11 +243,16 @@ watch(() => route.params.id, (id) => {
 .channel-info {
   flex: 1;
   min-width: 220px;
+  /* 名称区下移避开横幅重叠（v2.5.0）：头像压横幅，文字在横幅下方 */
+  padding-top: 52px;
   padding-bottom: 4px;
 }
 .channel-name {
   font-size: 27px;
+  font-weight: 800;
+  line-height: 1.3;
   color: var(--md-on-surface);
+  word-break: break-word;
 }
 .channel-username {
   color: var(--md-on-surface-variant);
@@ -311,6 +328,11 @@ watch(() => route.params.id, (id) => {
   }
   .channel-head {
     padding: 0 6px;
+    gap: 14px;
+  }
+  .channel-info {
+    min-width: 0;
+    flex-basis: calc(100% - 120px);
   }
   .video-grid {
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));

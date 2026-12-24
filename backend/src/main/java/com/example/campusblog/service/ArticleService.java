@@ -12,6 +12,9 @@ public interface ArticleService extends IService<Article> {
     /** 分页查询已发布文章（categoryId 为 null 时查全部），结果已填充作者信息 */
     IPage<Article> pageArticles(Long categoryId, long page, long size);
 
+    /** 同 pageArticles，但包含正文 content（后台编辑用，v2.5.0 列表默认不返回正文减负） */
+    IPage<Article> pageArticlesFull(Long categoryId, long page, long size);
+
     /** 热门文章：按浏览量、点赞数降序取前 limit 篇，已填充作者信息 */
     List<Article> hotArticles(int limit);
 

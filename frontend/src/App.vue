@@ -2,7 +2,11 @@
   <div class="app-container">
     <Header />
     <main class="main-content">
-      <router-view :key="viewKey" />
+      <router-view v-slot="{ Component }">
+        <transition name="page" mode="out-in">
+          <component :is="Component" :key="viewKey" />
+        </transition>
+      </router-view>
     </main>
     <Footer />
     <!-- 移动端底部导航 -->
@@ -19,7 +23,7 @@
       <router-link to="/notifications" class="bottom-nav-item" :class="{ active: isActive('/notifications') }">
         <span class="bottom-nav-icon">🔔</span><span>通知</span>
       </router-link>
-      <router-link :to="profilePath" class="bottom-nav-item" :class="{ active: isActive('/profile') || isActive('/channel') || isActive('/favorites') }">
+      <router-link :to="profilePath" class="bottom-nav-item" :class="{ active: isActive('/profile') || isActive('/channel') || isActive('/favorites') || isActive('/login') || isActive('/register') }">
         <span class="bottom-nav-icon">👤</span><span>我的</span>
       </router-link>
     </nav>
@@ -80,271 +84,7 @@ const profilePath = computed(() => {
 </script>
 
 <style>
-/* ============ MD3 设计变量（浅紫色系） ============ */
-:root {
-  --md-primary: #6750a4;
-  --md-on-primary: #ffffff;
-  --md-primary-container: #eaddff;
-  --md-on-primary-container: #21005d;
-  --md-secondary: #625b71;
-  --md-on-secondary: #ffffff;
-  --md-secondary-container: #e8def8;
-  --md-on-secondary-container: #1d192b;
-  --md-tertiary: #7d5260;
-  --md-tertiary-container: #ffd8e4;
-  --md-on-tertiary-container: #31111d;
-  --md-surface: #fef7ff;
-  --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #f7f2fa;
-  --md-surface-container: #f3edf7;
-  --md-surface-container-high: #ece6f0;
-  --md-surface-container-highest: #e6e0e9;
-  --md-on-surface: #1d1b20;
-  --md-on-surface-variant: #49454f;
-  --md-outline: #79747e;
-  --md-outline-variant: #cac4d0;
-  --md-error: #b3261e;
-  --md-radius-sm: 8px;
-  --md-radius-md: 12px;
-  --md-radius-lg: 16px;
-  --md-radius-xl: 24px;
-  /* Element Plus 主题对齐 */
-  --el-color-primary: #6750a4;
-  --el-color-primary-light-3: #8a76b8;
-  --el-color-primary-light-5: #b3a4d1;
-  --el-color-primary-light-7: #d3c9e8;
-  --el-color-primary-light-8: #e2dbf2;
-  --el-color-primary-light-9: #f1ecfa;
-  --el-color-primary-dark-2: #524083;
-  --el-border-radius-base: 12px;
-}
-
-html.dark {
-  --md-primary: #d0bcff;
-  --md-on-primary: #381e72;
-  --md-primary-container: #4f378b;
-  --md-on-primary-container: #eaddff;
-  --md-secondary: #ccc2dc;
-  --md-on-secondary: #332d41;
-  --md-secondary-container: #4a4458;
-  --md-on-secondary-container: #e8def8;
-  --md-tertiary: #efb8c8;
-  --md-tertiary-container: #633b48;
-  --md-on-tertiary-container: #ffd8e4;
-  --md-surface: #141218;
-  --md-surface-container-lowest: #0f0d13;
-  --md-surface-container-low: #1d1b20;
-  --md-surface-container: #211f26;
-  --md-surface-container-high: #2b2930;
-  --md-surface-container-highest: #36343b;
-  --md-on-surface: #e6e0e9;
-  --md-on-surface-variant: #cac4d0;
-  --md-outline: #938f99;
-  --md-outline-variant: #49454f;
-  --md-error: #f2b8b5;
-  --el-color-primary: #d0bcff;
-  --el-color-primary-light-3: #b79ced;
-  --el-color-primary-light-5: #9a7fe0;
-  --el-color-primary-light-7: #6f57a8;
-  --el-color-primary-light-8: #54407f;
-  --el-color-primary-light-9: #3a2c5c;
-  --el-color-primary-dark-2: #eaddff;
-}
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, sans-serif;
-  background: var(--md-surface);
-  color: var(--md-on-surface);
-  transition: background-color 0.3s, color 0.3s;
-}
-
-a {
-  color: var(--md-primary);
-}
-
-/* 移动端点击：去掉点击高亮与双击缩放干扰（manipulation 仍允许正常滚动） */
-html {
-  -webkit-tap-highlight-color: transparent;
-}
-a,
-button,
-.chip,
-.tag-chip,
-.article-card,
-.video-card,
-.feed-card,
-.notification-item,
-.bottom-nav-item {
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-/* ============ 通用 MD3 组件类 ============ */
-.md-card {
-  background: var(--md-surface-container-low);
-  border-radius: var(--md-radius-xl);
-  padding: 24px;
-}
-
-.page-title {
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--md-on-surface);
-  margin-bottom: 6px;
-}
-
-.page-subtitle {
-  color: var(--md-on-surface-variant);
-  font-size: 14px;
-  margin-bottom: 24px;
-}
-
-.section-heading {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--md-on-surface);
-  margin: 28px 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.chip-row {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scrollbar-width: none;
-}
-.chip-row::-webkit-scrollbar { display: none; }
-
-.chip {
-  flex: none;
-  border: 1px solid var(--md-outline-variant);
-  background: var(--md-surface-container-low);
-  color: var(--md-on-surface-variant);
-  font-size: 14px;
-  padding: 8px 18px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-family: inherit;
-}
-.chip:hover {
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface);
-}
-.chip.active {
-  background: var(--md-primary);
-  border-color: var(--md-primary);
-  color: var(--md-on-primary);
-  font-weight: 600;
-}
-
-.btn-primary,
-.btn-tonal,
-.btn-outline {
-  border: none;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 10px 24px;
-  cursor: pointer;
-  transition: opacity 0.2s, background 0.2s;
-  font-family: inherit;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  justify-content: center;
-  text-decoration: none;
-}
-.btn-primary {
-  background: var(--md-primary);
-  color: var(--md-on-primary);
-}
-.btn-primary:hover:not(:disabled) { opacity: 0.88; }
-.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-tonal {
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-}
-.btn-tonal:hover:not(:disabled) { opacity: 0.85; }
-.btn-tonal:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-outline {
-  background: transparent;
-  border: 1px solid var(--md-outline);
-  color: var(--md-primary);
-}
-.btn-outline:hover:not(:disabled) { background: var(--md-primary-container); }
-.btn-primary.small,
-.btn-tonal.small,
-.btn-outline.small {
-  padding: 7px 16px;
-  font-size: 13px;
-}
-
-.empty-tip {
-  text-align: center;
-  color: var(--md-on-surface-variant);
-  padding: 48px 20px;
-  font-size: 15px;
-}
-
-/* 空状态兜底：图标 + 说明 + 入口按钮（各列表页共用） */
-.empty-state {
-  text-align: center;
-  padding: 56px 20px;
-  color: var(--md-on-surface-variant);
-}
-.empty-state-icon {
-  font-size: 44px;
-  line-height: 1.2;
-  margin-bottom: 14px;
-}
-.empty-state-title {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--md-on-surface);
-  margin-bottom: 8px;
-}
-.empty-state-text {
-  font-size: 14px;
-  line-height: 1.7;
-  max-width: 420px;
-  margin: 0 auto;
-}
-.empty-state-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: center;
-  margin-top: 22px;
-}
-
-.kw-mark {
-  background: var(--md-tertiary-container);
-  color: var(--md-on-tertiary-container);
-  border-radius: 3px;
-  padding: 0 2px;
-}
-
-.tag-chip {
-  display: inline-block;
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-  font-size: 12px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-.tag-chip:hover { opacity: 0.8; }
+/* 设计令牌与通用组件类见 src/styles/design-system.css（v2.5.0 统一） */
 
 /* ============ 布局 ============ */
 .app-container {
@@ -355,8 +95,8 @@ button,
 
 .main-content {
   flex: 1;
-  padding: 28px 20px 40px;
-  max-width: 1240px;
+  padding: var(--md-space-6) 20px var(--md-space-7);
+  max-width: var(--md-content-max);
   margin: 0 auto;
   width: 100%;
 }
@@ -374,19 +114,22 @@ button,
 }
 
 .float-btn {
-  width: 46px;
-  height: 46px;
-  border: none;
-  border-radius: 16px;
-  background: var(--md-surface-container-high);
+  width: var(--md-touch);
+  height: var(--md-touch);
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
+  border-radius: var(--md-radius-lg);
+  background: var(--md-glass-strong);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
   color: var(--md-on-surface);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--md-shadow-2);
   font-size: 18px;
   cursor: pointer;
-  transition: transform 0.2s;
+  transition: transform var(--md-motion-fast), box-shadow var(--md-motion-fast);
   pointer-events: auto;
 }
-.float-btn:hover { transform: translateY(-2px); }
+.float-btn:hover { transform: translateY(-2px); box-shadow: var(--md-shadow-3); }
+.float-btn:active { transform: scale(0.94); }
 
 /* ============ 移动端底部导航 ============ */
 .bottom-nav {
@@ -395,7 +138,7 @@ button,
 
 @media (max-width: 768px) {
   .main-content {
-    padding: 18px 14px 96px;
+    padding: 18px 14px calc(96px + env(safe-area-inset-bottom));
   }
   .bottom-nav {
     display: flex;
@@ -404,12 +147,16 @@ button,
     right: 0;
     bottom: 0;
     z-index: 1000;
-    background: var(--md-surface-container);
-    border-top: 1px solid var(--md-outline-variant);
+    background: var(--md-glass);
+    backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    border-top: 1px solid color-mix(in srgb, var(--md-outline-variant) 65%, transparent);
+    box-shadow: 0 -6px 24px rgba(33, 0, 93, 0.08);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   }
   .bottom-nav-item {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -418,22 +165,26 @@ button,
     color: var(--md-on-surface-variant);
     text-decoration: none;
     padding: 4px 0;
-    border-radius: 999px;
-    min-height: 48px;
+    border-radius: var(--md-radius-full);
+    min-height: var(--md-touch);
+    transition: color var(--md-motion-fast);
     justify-content: center;
   }
   .bottom-nav-icon {
     font-size: 19px;
     line-height: 1.2;
-    padding: 2px 16px;
-    border-radius: 999px;
+    padding: 3px 18px;
+    border-radius: var(--md-radius-full);
+    transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
   }
+  .bottom-nav-item:active .bottom-nav-icon { transform: scale(0.92); }
   .bottom-nav-item.active {
     color: var(--md-on-surface);
     font-weight: 700;
   }
   .bottom-nav-item.active .bottom-nav-icon {
     background: var(--md-secondary-container);
+    box-shadow: var(--md-shadow-1);
   }
   .floating-actions {
     bottom: 92px;

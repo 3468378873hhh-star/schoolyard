@@ -39,6 +39,15 @@ export function formatTime(dateStr?: string | number | Date | null): string {
   return date.toLocaleDateString('zh-CN')
 }
 
+/** 日期时间：2026/12/24 23:05（后台表格等） */
+export function formatDateTime(dateStr?: string | number | Date | null): string {
+  if (!dateStr) return '—'
+  const date = new Date(String(dateStr).replace(' ', 'T'))
+  if (Number.isNaN(date.getTime())) return String(dateStr)
+  const pad = (v: number): string => String(v).padStart(2, '0')
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export function formatDate(dateStr?: string | number | Date | null): string {
   if (!dateStr) return ''
   const date = new Date(String(dateStr).replace(' ', 'T'))
@@ -56,7 +65,10 @@ export function formatCount(num?: number | string | null): string {
 /** 时长：秒数或已格式化字符串均可，输出 mm:ss */
 export function formatDuration(duration?: number | string | null): string {
   if (duration == null || duration === '') return ''
-  if (typeof duration === 'string' && duration.includes(':')) return duration
+  if (typeof duration === 'string' && duration.includes(':')) {
+    // 未知时长不显示 0:00（v2.5.0）
+    return /^0+:0+$/.test(duration.trim()) ? '' : duration
+  }
   const total = Math.round(Number(duration))
   if (Number.isNaN(total) || total <= 0) return ''
   const h = Math.floor(total / 3600)
@@ -94,6 +106,82 @@ export function escapeHtml(text: unknown): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+/**
+ * 富文本白名单净化（v2.5.0，防存储型 XSS，覆盖存量数据）：
+ * 只保留排版标签；属性只保留 a[href,title]、img[src,alt,title]，
+ * URL 协议限 http/https/相对路径；危险标签连内容移除，未知标签剥标签留文本。
+ * 后端入库时另有 HtmlSanitizer 双层防护。
+ */
+const SANITIZE_ALLOWED = new Set([
+  'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'ins',
+  'ul', 'ol', 'li', 'blockquote', 'code', 'pre',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'a', 'img', 'span', 'div', 'hr',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td', 'caption'
+])
+const SANITIZE_DROP = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'form', 'input',
+  'button', 'textarea', 'select', 'option', 'svg', 'math', 'link',
+  'meta', 'title', 'head', 'noscript', 'template', 'video', 'audio',
+  'source', 'canvas', 'details', 'summary'
+])
+
+function isSafeUrl(url: string): boolean {
+  const u = url.trim().replace(/[\u0000-\u0020]/g, '')
+  if (!u) return false
+  const lower = u.toLowerCase()
+  if (
+    lower.startsWith('http://') || lower.startsWith('https://') ||
+    u.startsWith('/') || u.startsWith('#') || u.startsWith('./') || u.startsWith('../')
+  ) return true
+  return !u.includes(':')
+}
+
+export function sanitizeHtml(html?: string | null): string {
+  if (!html) return ''
+  const doc = new DOMParser().parseFromString(String(html), 'text/html')
+  const walk = (node: Node): void => {
+    Array.from(node.childNodes).forEach((child) => {
+      if (child.nodeType === Node.COMMENT_NODE) {
+        child.remove()
+        return
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) return
+      const el = child as Element
+      const tag = el.tagName.toLowerCase()
+      if (SANITIZE_DROP.has(tag)) {
+        el.remove()
+        return
+      }
+      if (!SANITIZE_ALLOWED.has(tag)) {
+        // 未知标签：先净化子节点，再以子节点替换自身（剥标签留内容）
+        walk(el)
+        el.replaceWith(...Array.from(el.childNodes))
+        return
+      }
+      Array.from(el.attributes).forEach((attr) => {
+        const name = attr.name.toLowerCase()
+        const allowed =
+          (tag === 'a' && (name === 'href' || name === 'title')) ||
+          (tag === 'img' && (name === 'src' || name === 'alt' || name === 'title'))
+        if (!allowed || ((name === 'href' || name === 'src') && !isSafeUrl(attr.value))) {
+          el.removeAttribute(attr.name)
+        }
+      })
+      if (tag === 'a' && el.hasAttribute('href')) {
+        el.setAttribute('rel', 'noopener noreferrer')
+      }
+      if (tag === 'img' && el.hasAttribute('src')) {
+        el.setAttribute('loading', 'lazy')
+        el.setAttribute('decoding', 'async')
+      }
+      walk(el)
+    })
+  }
+  walk(doc.body)
+  return doc.body.innerHTML
 }
 
 /** 关键词高亮：先转义原文与关键词，再替换，避免 XSS */

@@ -45,6 +45,12 @@ public class LocalCache {
     public static final String NS_VIDEO_HOT = "video-hot";
     public static final String NS_VIDEO_RELATED = "video-related";
     public static final String NS_SEARCH_HOT = "search-hot";
+    /** 搜索中心公共结果（无 userId 时，v2.5.0） */
+    public static final String NS_SEARCH = "search-result";
+    /** 游客推荐（无 userId 冷启动结果，v2.5.0） */
+    public static final String NS_RECOMMEND = "recommend-guest";
+    /** 智能摘要/情感（按文章 id，v2.5.0） */
+    public static final String NS_SMART = "smart-article";
 
     /** 每命名空间最大条目数：热点接口 key 空间很小（limit/分类/视频 id），512 足够且内存可控 */
     static final int MAX_ENTRIES_PER_NAMESPACE = 512;

@@ -11,15 +11,13 @@
           <label>密码</label>
           <input v-model="password" type="password" placeholder="请输入密码" class="form-input" />
         </div>
-        <button type="submit" class="login-btn">登录</button>
+        <button type="submit" class="login-btn" :disabled="loggingIn">
+          {{ loggingIn ? '登录中…' : '登录' }}
+        </button>
       </form>
       <div class="register-link">
         <span>还没有账号？</span>
         <a href="javascript:;" @click="goToRegister">立即注册</a>
-      </div>
-      <div class="tips">
-        <p>管理员账号：admin / 123456</p>
-        <p>普通用户：zhangwei / 123456</p>
       </div>
     </div>
   </div>
@@ -28,18 +26,22 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { login } from '../api/user'
 
 const router = useRouter()
 const username = ref('')
 const password = ref('')
+const loggingIn = ref(false)
 
 const handleLogin = async () => {
+  if (loggingIn.value) return
   if (!username.value || !password.value) {
-    alert('请输入用户名和密码')
+    ElMessage.warning('请输入用户名和密码')
     return
   }
-  
+  loggingIn.value = true
+
   try {
     const res = await login({
       username: username.value,
@@ -54,11 +56,13 @@ const handleLogin = async () => {
         router.push('/')
       }
     } else {
-      alert(res.message)
+      ElMessage.error(res.message || '登录失败')
     }
   } catch (err) {
     console.error('登录失败:', err)
-    alert('登录失败，请稍后重试')
+    // 请求失败 toast 由拦截器统一提示
+  } finally {
+    loggingIn.value = false
   }
 }
 
@@ -76,18 +80,19 @@ const goToRegister = () => {
 }
 
 .login-container {
-  width: 400px;
-  background: white;
+  width: min(400px, calc(100vw - 28px));
+  background: var(--md-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
   padding: 40px;
-  border-radius: 15px;
-  box-shadow: 0 5px 30px rgba(0, 0, 0, 0.1);
+  border-radius: var(--md-radius-xl);
+  box-shadow: var(--md-shadow-2);
 }
 
 .login-title {
   text-align: center;
   font-size: 28px;
   margin-bottom: 30px;
-  color: #333;
+  color: var(--md-on-surface);
 }
 
 .login-form {
@@ -104,46 +109,57 @@ const goToRegister = () => {
 
 .form-item label {
   font-size: 14px;
-  color: #666;
+  color: var(--md-on-surface-variant);
 }
 
 .form-input {
   padding: 12px 15px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-lowest);
+  color: var(--md-on-surface);
+  min-height: var(--md-touch);
+  border-radius: var(--md-radius-md);
   font-size: 14px;
   transition: border-color 0.3s;
 }
 
 .form-input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: var(--md-primary);
+  box-shadow: var(--md-focus-ring);
 }
 
 .login-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  min-height: var(--md-touch);
+  font-weight: 700;
   padding: 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--md-radius-full);
   font-size: 16px;
   cursor: pointer;
   margin-top: 10px;
 }
 
-.login-btn:hover {
-  opacity: 0.9;
+.login-btn:hover:not(:disabled) {
+  box-shadow: var(--md-shadow-glow);
+}
+.login-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .register-link {
   text-align: center;
   margin-top: 15px;
   font-size: 14px;
-  color: #666;
+  color: var(--md-on-surface-variant);
 }
 
 .register-link a {
-  color: #667eea;
+  color: var(--md-primary);
+  font-weight: 700;
   text-decoration: none;
   margin-left: 5px;
 }
@@ -152,14 +168,4 @@ const goToRegister = () => {
   text-decoration: underline;
 }
 
-.tips {
-  margin-top: 20px;
-  text-align: center;
-  color: #999;
-  font-size: 12px;
-}
-
-.tips p {
-  margin-bottom: 5px;
-}
 </style>

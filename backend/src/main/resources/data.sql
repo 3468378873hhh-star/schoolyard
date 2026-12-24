@@ -522,3 +522,70 @@ INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v
 INSERT IGNORE INTO videos (title, description, url, embed_url, source_type, cover_gradient, category_id, author_id, duration, is_short, view_count, like_count, favorite_count, comment_count, share_count, status)
 SELECT '职业启蒙：以销售为职业 Selling as a Career', 'archive.org Prelinger 公共领域影片：上世纪的职业指导短片，讲述销售职业的日常与素养，适合求职季了解职业规划的历史视角。', 'https://archive.org/download/selling_as_a_career/selling_as_a_career_512kb.mp4', 'https://archive.org/download/selling_as_a_career/selling_as_a_career_512kb.mp4', 'mp4', 'linear-gradient(135deg, #232526 0%, #414345 100%)', (SELECT id FROM categories WHERE name = '求职招聘'), (SELECT id FROM users WHERE username = 'zhaomin'), '10:33', 0, 164, 22, 5, 0, 1, 1;
 INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('视频', '实习', '面试') WHERE v.url = 'https://archive.org/download/selling_as_a_career/selling_as_a_career_512kb.mp4';
+
+-- ================= v2.5.0 数据修正（幂等） =================
+-- 1) 视频时长角标补齐：以下时长经 ffprobe 实测素材文件（2026-12-24）：
+--    flower.mp4 5.06s / bunny trailer 33.00s / sintel trailer 52.21s / movie_300 300.14s。
+--    仅补空时长，不覆盖已有值。
+UPDATE videos SET duration = '00:05' WHERE url = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' AND (duration IS NULL OR duration = '');
+UPDATE videos SET duration = '00:33' WHERE url = 'https://media.w3.org/2010/05/bunny/trailer.mp4' AND (duration IS NULL OR duration = '');
+UPDATE videos SET duration = '00:52' WHERE url = 'https://media.w3.org/2010/05/sintel/trailer.mp4' AND (duration IS NULL OR duration = '');
+UPDATE videos SET duration = '05:00' WHERE url = 'https://media.w3.org/2010/05/video/movie_300.mp4' AND (duration IS NULL OR duration = '');
+
+-- 2) 无关标签修正（水母/花开/辛特尔短视频）：删错误关联、补正确关联，均按 url+标签名匹配、幂等。
+--    只动这三条种子视频的指定标签名，不影响用户自加的其他标签。
+DELETE vt FROM video_tags vt JOIN videos v ON v.id = vt.video_id JOIN tags t ON t.id = vt.tag_id
+WHERE v.url = 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4' AND t.name IN ('运动', '音乐');
+INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '摄影', '旅行')
+WHERE v.url = 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4';
+DELETE vt FROM video_tags vt JOIN videos v ON v.id = vt.video_id JOIN tags t ON t.id = vt.tag_id
+WHERE v.url = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' AND t.name IN ('运动');
+INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '摄影', '校园日常')
+WHERE v.url = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
+DELETE vt FROM video_tags vt JOIN videos v ON v.id = vt.video_id JOIN tags t ON t.id = vt.tag_id
+WHERE v.url = 'https://media.w3.org/2010/05/sintel/trailer.mp4' AND t.name IN ('美食', '校园日常');
+INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '电影')
+WHERE v.url = 'https://media.w3.org/2010/05/sintel/trailer.mp4';
+
+-- 3) 种子文章发布时间分散：此前种子同日批量入库导致时间整齐划一。
+--    仅限下列种子标题（用户文章绝不触碰），按标题 CRC32 确定性错开到
+--    2026-10-20 起 62 天内、8:00-21:59 之间；重复执行结果不变（幂等）。
+UPDATE articles
+SET created_at = TIMESTAMP(
+      DATE_ADD('2026-10-20', INTERVAL (CRC32(title) % 62) DAY),
+      MAKETIME(8 + (CRC32(title) % 14), CRC32(CONCAT(title, 'm')) % 60, CRC32(CONCAT(title, 's')) % 60))
+WHERE title IN (
+  '我的大学生活',
+  'Vue3学习笔记',
+  'Java后端开发入门',
+  '宿舍改造记：把四人间住出幸福感',
+  '食堂窗口测评：这五家我能连吃一个月',
+  '加入社团一年后，我收获了什么',
+  '校园夜跑打卡三十天，身体发生了什么变化',
+  '图书馆占座那些事：我的自习室生存指南',
+  '毕业季倒计时：和室友的最后一百天',
+  '考研数学二轮复习：错题本到底怎么用',
+  '英语四六级听力精听法，亲测有效',
+  '高数期末冲刺：两周从挂科边缘到八十五分',
+  '番茄工作法实测：专注力真的能练出来吗',
+  '如何读一本专业书：我的三遍阅读法',
+  '考研择校避坑指南：数据比感觉更重要',
+  '笔记软件大横评：手写和电子到底选哪个',
+  '从零搭建个人博客：Spring Boot加Vue全记录',
+  'MySQL索引失效的七种常见写法',
+  '前端工程化入门：Vite为什么这么快',
+  'Git协作规范：我们小组踩过的坑',
+  'Redis缓存穿透、击穿、雪崩一次讲清',
+  '校园摄影入门：手机也能拍出大片感',
+  '周末去哪儿：学校周边三条宝藏路线',
+  '宿舍歌单分享：写代码时我循环的十首歌',
+  '经典电影补课清单：这五部值得二刷',
+  '羽毛球场约球指南：新手如何融入球局',
+  '探店记录：校门口那家开了十年的面馆',
+  '秋招时间线全梳理：大三暑假就要开始准备',
+  '简历改了八版后，我总结的五个原则',
+  'Java后端面试高频题：集合与并发篇',
+  '实习投递复盘：投了六十家之后的心得',
+  '群面无领导小组讨论，到底在考察什么',
+  '拿到offer之后：签三方前要确认的细节'
+);

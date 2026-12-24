@@ -206,7 +206,7 @@ onUnmounted(() => {
 }
 
 .carousel-arrow:hover {
-  background: white;
+  background: var(--md-surface-container-low);
   transform: translateY(-50%) scale(1.1);
 }
 
@@ -243,7 +243,7 @@ onUnmounted(() => {
 }
 
 .carousel-indicators button.active {
-  background: white;
+  background: var(--md-surface-container-low);
   width: 50px;
 }
 

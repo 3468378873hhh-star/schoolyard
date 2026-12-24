@@ -31,7 +31,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
     @Override
     public List<Article> findByCategoryId(Long categoryId) {
-        LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<Article> wrapper = cardColumns(new LambdaQueryWrapper<>());
         wrapper.eq(Article::getCategoryId, categoryId)
                .eq(Article::getStatus, 1)
                .orderByDesc(Article::getCreatedAt);
@@ -40,8 +40,27 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         return articles;
     }
 
+    /** 列表卡片所需字段（不含正文 content，显著减小响应与 DB 传输，v2.5.0） */
+    static LambdaQueryWrapper<Article> cardColumns(LambdaQueryWrapper<Article> wrapper) {
+        return wrapper.select(Article::getId, Article::getTitle, Article::getSummary,
+                Article::getCategoryId, Article::getAuthorId, Article::getCoverImage,
+                Article::getViewCount, Article::getLikeCount, Article::getCommentCount,
+                Article::getStatus, Article::getCreatedAt, Article::getUpdatedAt);
+    }
+
     @Override
     public IPage<Article> pageArticles(Long categoryId, long page, long size) {
+        LambdaQueryWrapper<Article> wrapper = cardColumns(new LambdaQueryWrapper<>());
+        wrapper.eq(Article::getStatus, 1)
+               .eq(categoryId != null, Article::getCategoryId, categoryId)
+               .orderByDesc(Article::getCreatedAt);
+        IPage<Article> result = page(new Page<>(page, size), wrapper);
+        fillAuthors(result.getRecords());
+        return result;
+    }
+
+    @Override
+    public IPage<Article> pageArticlesFull(Long categoryId, long page, long size) {
         LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Article::getStatus, 1)
                .eq(categoryId != null, Article::getCategoryId, categoryId)
@@ -53,7 +72,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
     @Override
     public List<Article> hotArticles(int limit) {
-        LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<Article> wrapper = cardColumns(new LambdaQueryWrapper<>());
         wrapper.eq(Article::getStatus, 1)
                .orderByDesc(Article::getViewCount)
                .orderByDesc(Article::getLikeCount)

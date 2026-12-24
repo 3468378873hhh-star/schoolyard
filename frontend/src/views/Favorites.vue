@@ -12,7 +12,14 @@
       </button>
     </div>
 
-    <div v-if="loading" class="empty-tip">加载中...</div>
+    <div v-if="loading" class="skeleton-list" aria-label="加载中">
+      <div v-for="n in 3" :key="n" class="skeleton-card">
+        <div class="skeleton-lines">
+          <div class="skeleton-line title"></div>
+          <div class="skeleton-line"></div>
+        </div>
+      </div>
+    </div>
     <template v-else-if="activeTab === 'articles'">
       <div v-if="articles.length" class="article-list">
         <ArticleCard

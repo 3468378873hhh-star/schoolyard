@@ -7,10 +7,10 @@
     
     <el-table :data="categories" border style="width: 100%; margin-top: 20px;">
       <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column prop="name" label="分类名称" />
-      <el-table-column prop="description" label="描述" />
+      <el-table-column prop="name" label="分类名称" min-width="160" show-overflow-tooltip />
+      <el-table-column prop="description" label="描述" min-width="220" show-overflow-tooltip />
       <el-table-column prop="sortOrder" label="排序" width="100" />
-      <el-table-column prop="createdAt" label="创建时间" width="180" />
+      <el-table-column prop="createdAt" label="创建时间" width="170" :formatter="fmtTime" />
       <el-table-column label="操作" width="180">
         <template #default="scope">
           <button @click="editCategory(scope.row)" class="action-btn edit-btn">编辑</button>
@@ -45,6 +45,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { getCategories, createCategory, updateCategory, deleteCategory as apiDeleteCategory } from '../../api/category'
+import { formatDateTime } from '../../utils'
+const fmtTime = (_row, _col, value) => formatDateTime(value)
 
 const categories = ref([])
 const showAddModal = ref(false)
@@ -124,7 +126,7 @@ const deleteCategory = async (id) => {
 
 <style scoped>
 .admin-categories {
-  background: white;
+  background: var(--md-surface-container-low);
   padding: 20px;
   border-radius: 10px;
 }

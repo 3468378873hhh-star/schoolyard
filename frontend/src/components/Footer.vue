@@ -12,20 +12,23 @@
 
 <style scoped>
 .footer {
-  background: var(--md-surface-container);
+  background: linear-gradient(180deg, transparent, var(--md-surface-container));
+  border-top: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
   color: var(--md-on-surface-variant);
   text-align: center;
-  padding: 28px 20px;
-  margin-top: 48px;
-  font-size: 14px;
+  padding: var(--md-space-6) 20px calc(var(--md-space-6) + env(safe-area-inset-bottom));
+  margin-top: var(--md-space-7);
+  font-size: var(--md-type-body-md);
+  line-height: 1.7;
 }
 .footer-content {
-  max-width: 1240px;
+  max-width: var(--md-content-max);
   margin: 0 auto;
 }
 .footer-sub {
   margin-top: 6px;
-  font-size: 12px;
-  opacity: 0.8;
+  font-size: var(--md-type-caption);
+  letter-spacing: 0.08em;
+  opacity: 0.85;
 }
 </style>

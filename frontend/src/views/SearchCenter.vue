@@ -36,6 +36,7 @@
         <span class="filter-label">分类</span>
         <div class="chip-row">
           <button class="chip" :class="{ active: categoryId === null }" @click="selectCategory(null)">全部</button>
+          <span v-if="filtersLoading && !categories.length" class="filter-loading">分类加载中…</span>
           <button
             v-for="category in categories"
             :key="category.id"
@@ -78,7 +79,15 @@
       </div>
     </div>
 
-    <div v-if="loading" class="empty-tip">搜索中...</div>
+    <div v-if="loading" class="skeleton-list" aria-label="搜索中">
+      <div v-for="n in 3" :key="n" class="skeleton-card">
+        <div class="skeleton-cover"></div>
+        <div class="skeleton-lines">
+          <div class="skeleton-line title"></div>
+          <div class="skeleton-line short"></div>
+        </div>
+      </div>
+    </div>
     <template v-else-if="searched">
       <p class="result-count">
         共找到 <strong>{{ total }}</strong> 条结果
@@ -86,7 +95,7 @@
       </p>
 
       <section v-if="type !== 'video' && articles.length">
-        <h2 class="section-heading">📝 文章（{{ articles.length }}）</h2>
+        <h2 class="section-heading">📝 文章（{{ articleTotal }}）</h2>
         <div class="article-list">
           <ArticleCard
             v-for="article in articles"
@@ -99,7 +108,7 @@
       </section>
 
       <section v-if="type !== 'article' && videos.length">
-        <h2 class="section-heading">🎬 视频（{{ videos.length }}）</h2>
+        <h2 class="section-heading">🎬 视频（{{ videoTotal }}）</h2>
         <div class="video-grid">
           <VideoCard v-for="video in videos" :key="video.id" :video="video" :keyword="keyword" />
         </div>
@@ -164,10 +173,14 @@ const sort = ref('relevance')
 
 const categories = ref([])
 const tags = ref([])
-const hotSearches = ref([])
+const DEFAULT_HOT = ['校园', 'Vue', 'Java', '学习', '视频'].map((keyword) => ({ keyword, count: 0 }))
+const hotSearches = ref([...DEFAULT_HOT])
 const articles = ref([])
 const videos = ref([])
 const total = ref(0)
+const articleTotal = ref(0)
+const videoTotal = ref(0)
+const filtersLoading = ref(true)
 const loading = ref(false)
 const searched = ref(false)
 
@@ -196,11 +209,16 @@ const doSearch = async () => {
     if (res.success && res.data) {
       articles.value = res.data.articles || []
       videos.value = res.data.videos || []
-      total.value = res.data.total ?? articles.value.length + videos.value.length
+      // 分组总数与总计同源（v2.5.0 修差 1：此前分组标题用分页切片长度）
+      articleTotal.value = res.data.articleTotal ?? articles.value.length
+      videoTotal.value = res.data.videoTotal ?? videos.value.length
+      total.value = res.data.total ?? articleTotal.value + videoTotal.value
     } else {
       articles.value = []
       videos.value = []
       total.value = 0
+      articleTotal.value = 0
+      videoTotal.value = 0
     }
     searched.value = true
   } catch (err) {
@@ -240,12 +258,16 @@ const selectTag = (id) => { tagId.value = id; syncQuery(); doSearch() }
 const selectSort = (value) => { sort.value = value; doSearch() }
 
 const loadFilters = async () => {
-  try {
-    const res = await getCategories()
-    if (res.success) categories.value = res.data || []
-  } catch (err) {
-    console.error('加载分类失败:', err)
-  }
+  filtersLoading.value = true
+  // 分类与标签并行加载，分类选项尽快出现（此前串行等待标签云）
+  const categoriesTask = (async () => {
+    try {
+      const res = await getCategories()
+      if (res.success) categories.value = res.data || []
+    } catch (err) {
+      console.error('加载分类失败:', err)
+    }
+  })()
   // 标签优先用标签云（含热度），失败时回退到标签列表
   try {
     const res = await getTagCloud()
@@ -262,12 +284,16 @@ const loadFilters = async () => {
       console.error('加载标签失败:', err)
     }
   }
+  await categoriesTask
+  filtersLoading.value = false
 }
 
 const loadHot = async () => {
   try {
     const res = await getHotSearches()
-    if (res.success) hotSearches.value = res.data || []
+    if (res.success && Array.isArray(res.data) && res.data.length) {
+      hotSearches.value = res.data
+    }
   } catch (err) {
     console.error('加载热门搜索失败:', err)
   }
@@ -334,11 +360,29 @@ watch(() => route.query, (query) => {
   padding: 20px 22px;
   display: grid;
   gap: 14px;
+  overflow: hidden;
 }
 .filter-group {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
+  min-width: 0;
+}
+/* 筛选 chip 换行展示，不横向溢出/不出现滚动条（v2.5.0） */
+.filter-group .chip-row {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow: visible;
+  padding-bottom: 0;
+}
+.filter-label {
+  padding-top: 10px;
+}
+.filter-loading {
+  align-self: center;
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
 }
 .filter-label {
   flex: none;

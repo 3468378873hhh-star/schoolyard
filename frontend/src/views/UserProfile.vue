@@ -163,6 +163,7 @@
 </template>
 
 <script setup>
+import { ElMessage } from 'element-plus'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getUserById, uploadAvatar, updateUser, followUser, unfollowUser, isFollowing, getFollowStats, getFollowings, getFollowers } from '../api/user'
@@ -217,9 +218,12 @@ const loadUser = async () => {
     const res = await getUserById(userId.value)
     if (res.success) {
       user.value = res.data
+      // 邮箱为隐私字段，公开详情不再返回（v2.5.0）；本人编辑时从登录缓存预填
+      const local = JSON.parse(localStorage.getItem('user') || '{}')
+      const ownEmail = String(local.id) === String(userId.value) ? local.email || '' : ''
       editForm.value = {
         nickname: user.value.nickname || '',
-        email: user.value.email || ''
+        email: ownEmail
       }
     }
   } catch (err) {
@@ -231,7 +235,9 @@ const loadArticles = async () => {
   try {
     const res = await getArticles({ page: 1, size: 100 })
     if (res.success) {
-      userArticles.value = res.data.filter(article => article.userId === parseInt(userId.value))
+      userArticles.value = (res.data || []).filter(
+        (article) => String(article.authorId) === String(userId.value)
+      )
     }
   } catch (err) {
     console.error('加载文章失败:', err)
@@ -271,13 +277,13 @@ const handleAvatarUpload = async (event) => {
       user.value.avatar = res.data
       await updateUser(user.value.id, { avatar: res.data })
       localStorage.setItem('user', JSON.stringify(user.value))
-      alert('头像上传成功')
+      ElMessage.success('头像上传成功')
     } else {
-      alert(res.message)
+      ElMessage.error(res.message || '操作失败')
     }
   } catch (err) {
     console.error('上传头像失败:', err)
-    alert('上传失败')
+    ElMessage.error('上传失败')
   }
 }
 
@@ -288,7 +294,7 @@ const handleFollow = async () => {
       isFollowingStatus.value = true
       followStats.value.followers = (followStats.value.followers || 0) + 1
     } else {
-      alert(res.message)
+      ElMessage.error(res.message || '操作失败')
     }
   } catch (err) {
     console.error('关注失败:', err)
@@ -302,7 +308,7 @@ const handleUnfollow = async () => {
       isFollowingStatus.value = false
       followStats.value.followers = Math.max(0, (followStats.value.followers || 0) - 1)
     } else {
-      alert(res.message)
+      ElMessage.error(res.message || '操作失败')
     }
   } catch (err) {
     console.error('取消关注失败:', err)
@@ -317,9 +323,9 @@ const saveProfile = async () => {
       user.value.email = editForm.value.email
       localStorage.setItem('user', JSON.stringify(user.value))
       showEditModal.value = false
-      alert('保存成功')
+      ElMessage.success('保存成功')
     } else {
-      alert(res.message)
+      ElMessage.error(res.message || '操作失败')
     }
   } catch (err) {
     console.error('保存失败:', err)
@@ -472,7 +478,7 @@ const getUsername = (id) => {
 }
 
 .edit-btn {
-  background: white;
+  background: var(--md-surface-container-low);
   color: #667eea;
 }
 
@@ -487,7 +493,7 @@ const getUsername = (id) => {
 }
 
 .follow-btn:hover {
-  background: white;
+  background: var(--md-surface-container-low);
   color: #667eea;
 }
 
@@ -501,7 +507,7 @@ const getUsername = (id) => {
 }
 
 .profile-content {
-  background: white;
+  background: var(--md-surface-container-low);
   border-radius: 15px;
   padding: 20px;
 }

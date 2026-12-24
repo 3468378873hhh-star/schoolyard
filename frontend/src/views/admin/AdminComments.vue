@@ -8,7 +8,7 @@
       <el-table-column prop="id" label="ID" width="80" />
       <el-table-column prop="articleId" label="文章ID" width="100" />
       <el-table-column prop="userId" label="用户ID" width="100" />
-      <el-table-column prop="content" label="内容" />
+      <el-table-column prop="content" label="内容" min-width="260" show-overflow-tooltip />
       <el-table-column prop="parentId" label="父评论ID" width="120">
         <template #default="scope">
           {{ scope.row.parentId === 0 ? '顶级评论' : scope.row.parentId }}
@@ -21,7 +21,7 @@
           </span>
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="180" />
+      <el-table-column prop="createdAt" label="创建时间" width="170" :formatter="fmtTime" />
       <el-table-column label="操作" width="120">
         <template #default="scope">
           <button @click="deleteComment(scope.row.id)" class="action-btn delete-btn">删除</button>
@@ -34,6 +34,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { getCommentsByArticleId, deleteComment as apiDeleteComment } from '../../api/comment'
+import { formatDateTime } from '../../utils'
+const fmtTime = (_row, _col, value) => formatDateTime(value)
 
 const comments = ref([])
 
@@ -77,7 +79,7 @@ const deleteComment = async (id) => {
 
 <style scoped>
 .admin-comments {
-  background: white;
+  background: var(--md-surface-container-low);
   padding: 20px;
   border-radius: 10px;
 }

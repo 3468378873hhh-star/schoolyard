@@ -17,6 +17,7 @@ import com.example.campusblog.service.NotificationService;
 import com.example.campusblog.service.SocialService;
 import com.example.campusblog.service.VideoService;
 import com.example.campusblog.service.VideoStreamService;
+import com.example.campusblog.util.HtmlSanitizer;
 import com.example.campusblog.util.LocalCache;
 import com.example.campusblog.util.Responses;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -79,7 +80,8 @@ public class VideoController {
 
     /** 视频写操作后失效：热门列表 + 相关推荐（计数/排序都会变） */
     private void invalidateVideoCaches() {
-        localCache.invalidate(LocalCache.NS_VIDEO_HOT, LocalCache.NS_VIDEO_RELATED);
+        localCache.invalidate(LocalCache.NS_VIDEO_HOT, LocalCache.NS_VIDEO_RELATED,
+                LocalCache.NS_SEARCH, LocalCache.NS_RECOMMEND);
     }
 
     @GetMapping("/list")
@@ -95,12 +97,15 @@ public class VideoController {
             @RequestParam(defaultValue = "12") long size) {
         // 本地缓存 60s（v2.2.0）：仅「热门第一页 + 无 userId 个性化 + 无关键词/标签/作者过滤」
         // 的公共结果入缓存；带 userId 时含 liked/favorited，绝不缓存。
-        boolean cacheable = "hot".equals(sort) && page == 1 && userId == null
+        // v2.5.0 扩展：latest/hot/likes 前 3 页公共结果均可缓存（写操作失效）
+        boolean cacheable = ("hot".equals(sort) || "latest".equals(sort) || "likes".equals(sort))
+                && page >= 1 && page <= 3 && userId == null
                 && authorId == null && size >= 1 && size <= 50
                 && (keyword == null || keyword.isBlank())
                 && (tag == null || tag.isBlank());
         if (cacheable) {
-            String key = "cat=" + categoryId + "&short=" + Boolean.TRUE.equals(shortOnly) + "&size=" + size;
+            String key = "sort=" + sort + "&cat=" + categoryId + "&short="
+                    + Boolean.TRUE.equals(shortOnly) + "&page=" + page + "&size=" + size;
             Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_VIDEO_HOT, key, 60,
                     new TypeReference<Map<String, Object>>() {
                     }, () -> doList(categoryId, tag, keyword, shortOnly, sort, authorId, userId, page, size));
@@ -224,8 +229,9 @@ public class VideoController {
             return Responses.fail("该视频链接已发布过，请勿重复发布");
         }
         Video video = new Video();
-        video.setTitle(title.trim());
-        video.setDescription(Responses.stringValue(body, "description"));
+        video.setTitle(HtmlSanitizer.stripTags(title.trim()));
+        String description = Responses.stringValue(body, "description");
+        video.setDescription(description == null ? null : HtmlSanitizer.stripTags(description));
         video.setUrl(url.trim());
         video.setEmbedUrl(parsed.embedUrl());
         video.setSourceType(parsed.sourceType());
@@ -454,7 +460,7 @@ public class VideoController {
         VideoComment comment = new VideoComment();
         comment.setVideoId(id);
         comment.setUserId(userId);
-        comment.setContent(content.trim());
+        comment.setContent(HtmlSanitizer.stripTags(content.trim()));
         comment.setParentId(parentId == null ? 0L : parentId);
         comment.setStatus(1);
         videoCommentMapper.insert(comment);

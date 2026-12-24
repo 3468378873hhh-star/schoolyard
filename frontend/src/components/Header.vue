@@ -8,17 +8,17 @@
         </router-link>
       </div>
       <nav class="nav">
-        <router-link to="/" class="nav-item" :class="{ active: route.path === '/' }">首页</router-link>
-        <router-link to="/videos" class="nav-item" :class="{ active: route.path.startsWith('/video') }">视频</router-link>
-        <router-link to="/feed" class="nav-item" :class="{ active: route.path === '/feed' }">动态</router-link>
-        <router-link to="/search" class="nav-item" :class="{ active: route.path === '/search' }">搜索</router-link>
+        <router-link to="/" class="nav-item" :class="{ active: activeNav === 'home' }">首页</router-link>
+        <router-link to="/videos" class="nav-item" :class="{ active: activeNav === 'videos' }">视频</router-link>
+        <router-link to="/feed" class="nav-item" :class="{ active: activeNav === 'feed' }">动态</router-link>
+        <router-link to="/search" class="nav-item" :class="{ active: activeNav === 'search' }">搜索</router-link>
         <span class="nav-divider"></span>
         <router-link
           v-for="category in categories"
           :key="category.id"
           :to="`/category/${category.id}`"
           class="nav-item nav-category"
-          :class="{ active: route.path === `/category/${category.id}` }"
+          :class="{ active: activeNav === `category:${category.id}` }"
         >
           {{ category.name }}
         </router-link>
@@ -60,7 +60,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getCategories } from '../api/category'
 import { getUnreadCount } from '../api/social'
@@ -69,6 +69,18 @@ import UserAvatar from './UserAvatar.vue'
 
 const router = useRouter()
 const route = useRoute()
+// 单一高亮（v2.5.0）：任一时刻最多一个导航项 active；
+// 登录/注册/写文章等无对应顶栏项时不高亮任何项（不再误亮首页）
+const activeNav = computed(() => {
+  const path = route.path
+  if (path === '/') return 'home'
+  if (path === '/videos' || path.startsWith('/video/') || path === '/publish-video') return 'videos'
+  if (path === '/feed') return 'feed'
+  if (path === '/search') return 'search'
+  const categoryMatch = path.match(/^\/category\/(\d+)$/)
+  if (categoryMatch) return `category:${categoryMatch[1]}`
+  return ''
+})
 const categories = ref([])
 const currentUser = ref(null)
 const unreadCount = ref(0)
@@ -140,16 +152,16 @@ const logout = () => {
   position: sticky;
   top: 0;
   z-index: 900;
-  background: color-mix(in srgb, var(--md-surface) 78%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--md-outline-variant);
+  background: var(--md-glass);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 65%, transparent);
 }
 
 .header-content {
-  max-width: 1240px;
+  max-width: var(--md-content-max);
   margin: 0 auto;
-  padding: 10px 20px;
+  padding: 8px 20px;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -161,15 +173,18 @@ const logout = () => {
   gap: 8px;
   color: var(--md-on-surface);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  min-height: var(--md-touch);
   text-decoration: none;
   white-space: nowrap;
 }
 .logo-mark {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: var(--md-primary-container);
+  width: var(--md-touch);
+  height: var(--md-touch);
+  border-radius: var(--md-radius-md);
+  background: linear-gradient(140deg, var(--md-primary-container), var(--md-tertiary-container));
+  box-shadow: var(--md-shadow-1);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -178,6 +193,7 @@ const logout = () => {
 
 .nav {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -189,22 +205,27 @@ const logout = () => {
 
 .nav-item {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--md-touch);
   color: var(--md-on-surface-variant);
   text-decoration: none;
   font-size: 15px;
   padding: 8px 18px;
-  border-radius: 999px;
-  transition: all 0.2s;
+  border-radius: var(--md-radius-full);
+  transition: background-color var(--md-motion-fast), color var(--md-motion-fast), transform var(--md-motion-fast);
   white-space: nowrap;
 }
 .nav-item:hover {
-  background: var(--md-surface-container-high);
+  background: var(--md-state-hover-neutral);
   color: var(--md-on-surface);
 }
+.nav-item:active { transform: scale(0.96); background: var(--md-state-press); }
 .nav-item.active {
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
   font-weight: 700;
+  box-shadow: var(--md-shadow-1);
 }
 .nav-category {
   font-size: 14px;
@@ -230,14 +251,18 @@ const logout = () => {
   text-decoration: none;
   font-size: 14px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--md-touch);
   padding: 8px 14px;
-  border-radius: 999px;
+  border-radius: var(--md-radius-full);
   white-space: nowrap;
-  transition: background 0.2s;
+  transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
 }
 .action-link:hover {
-  background: var(--md-primary-container);
+  background: var(--md-state-hover);
 }
+.action-link:active { transform: scale(0.96); }
 
 .bell-link {
   position: relative;
@@ -251,15 +276,16 @@ const logout = () => {
   transition: background 0.2s;
 }
 .bell-link:hover {
-  background: var(--md-surface-container-high);
+  background: var(--md-state-hover-neutral);
 }
+.bell-link:active { background: var(--md-state-press); }
 .bell-icon {
   font-size: 19px;
 }
 .bell-badge {
   position: absolute;
-  top: 1px;
-  right: -1px;
+  top: 5px;
+  right: 3px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -286,7 +312,14 @@ html.dark .bell-badge {
   padding: 0;
   border-radius: 50%;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--md-touch);
+  height: var(--md-touch);
+  transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
 }
+.avatar-btn:hover { background: var(--md-state-hover-neutral); }
+.avatar-btn:active { transform: scale(0.94); }
 .user-dropdown {
   position: absolute;
   top: calc(100% + 10px);
@@ -294,9 +327,10 @@ html.dark .bell-badge {
   width: 210px;
   background: var(--md-surface-container-lowest);
   border: 1px solid var(--md-outline-variant);
-  border-radius: var(--md-radius-lg);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
+  border-radius: var(--md-radius-xl);
+  box-shadow: var(--md-shadow-3);
   padding: 8px;
+  animation: card-in var(--md-motion) var(--md-ease-out) both;
   z-index: 950;
 }
 .dropdown-head {
@@ -314,9 +348,11 @@ html.dark .bell-badge {
   color: var(--md-on-surface-variant);
 }
 .dropdown-item {
-  display: block;
   width: 100%;
   text-align: left;
+  display: flex;
+  align-items: center;
+  min-height: var(--md-touch);
   padding: 9px 12px;
   border: none;
   background: transparent;
@@ -328,8 +364,9 @@ html.dark .bell-badge {
   font-family: inherit;
 }
 .dropdown-item:hover {
-  background: var(--md-surface-container);
+  background: var(--md-state-hover-neutral);
 }
+.dropdown-item:active { background: var(--md-state-press); }
 .dropdown-item.danger {
   color: var(--md-error);
 }
@@ -339,10 +376,17 @@ html.dark .bell-badge {
 }
 @media (max-width: 768px) {
   .header-content {
-    padding: 8px 14px;
-    gap: 10px;
+    padding: 8px 12px;
+    gap: 8px;
   }
   .logo-text { display: none; }
-  .nav-item { padding: 7px 13px; font-size: 14px; }
+  .nav-item { padding: 7px 12px; font-size: 14px; }
+  .user-actions { gap: 6px; }
+  .user-actions .btn-primary.small,
+  .user-actions .btn-tonal.small { padding: 7px 14px; }
+}
+@media (max-width: 380px) {
+  .nav-item { padding: 7px 9px; font-size: 13px; }
+  .logo-mark { width: 36px; height: 36px; }
 }
 </style>

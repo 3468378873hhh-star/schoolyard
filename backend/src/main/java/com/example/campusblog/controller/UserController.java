@@ -30,7 +30,8 @@ public class UserController {
     public ResponseEntity<Map<String, Object>> list() {
         Map<String, Object> result = new HashMap<>();
         List<User> users = userService.list();
-        users.forEach(u -> u.setPassword(null));
+        // 隐私（v2.5.0）：公开列表不暴露密码与邮箱（无 token 鉴权，无法区分本人/管理员）
+        users.forEach(UserController::stripPrivate);
         result.put("success", true);
         result.put("data", users);
         return ResponseEntity.ok(result);
@@ -60,7 +61,8 @@ public class UserController {
         Map<String, Object> result = new HashMap<>();
         User user = userService.getById(id);
         if (user != null) {
-            user.setPassword(null);
+            // 隐私（v2.5.0）：公开详情不暴露密码与邮箱；本人邮箱仅登录/注册响应返回
+            stripPrivate(user);
             result.put("success", true);
             result.put("data", user);
         } else {
@@ -68,6 +70,12 @@ public class UserController {
             result.put("message", "用户不存在");
         }
         return ResponseEntity.ok(result);
+    }
+
+    /** 去掉公开接口不应暴露的字段 */
+    private static void stripPrivate(User user) {
+        user.setPassword(null);
+        user.setEmail(null);
     }
 
     @PostMapping("/register")

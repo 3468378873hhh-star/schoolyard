@@ -9,7 +9,8 @@
       @input="onInput"
       @focus="onFocus"
       @keyup.enter="submit"
-      @keyup.esc="showSuggest = false"
+      @keyup.esc="closeSuggest"
+      @blur="onBlur"
     />
     <button class="search-submit" @click="submit">搜索</button>
     <ul v-if="showSuggest && suggestions.length" class="suggest-list">
@@ -35,37 +36,59 @@ const keyword = ref(props.modelValue)
 const suggestions = ref([])
 const showSuggest = ref(false)
 const rootRef = ref(null)
+// 提交/Esc/失焦后抑制联想重开，直到用户再次输入（v2.5.0 修下拉遮挡）
+const suggestSuppressed = ref(false)
+let suggestSeq = 0
 
 const fetchSuggest = debounce(async (q) => {
-  if (!q.trim()) {
+  const seq = ++suggestSeq
+  if (!q.trim() || suggestSuppressed.value) {
     suggestions.value = []
     showSuggest.value = false
     return
   }
   try {
     const res = await searchSuggest(q.trim())
+    // 请求期间已提交/Esc 关闭或输入已变化：丢弃过期结果，不重开下拉
+    if (seq !== suggestSeq || suggestSuppressed.value || keyword.value.trim() !== q.trim()) return
     if (res.success && Array.isArray(res.data)) {
       suggestions.value = res.data
       showSuggest.value = suggestions.value.length > 0
     }
   } catch {
+    if (seq !== suggestSeq) return
     suggestions.value = []
     showSuggest.value = false
   }
 }, 300)
 
+const closeSuggest = () => {
+  suggestSuppressed.value = true
+  suggestSeq++
+  showSuggest.value = false
+}
+
+const onBlur = () => {
+  // 延迟关闭，给联想项 mousedown 留出触发时间
+  window.setTimeout(() => {
+    showSuggest.value = false
+  }, 120)
+}
+
 const onInput = () => {
+  suggestSuppressed.value = false
   emit('update:modelValue', keyword.value)
   fetchSuggest(keyword.value)
 }
 
 const onFocus = () => {
+  if (suggestSuppressed.value) return
   if (suggestions.value.length) showSuggest.value = true
   else if (keyword.value.trim()) fetchSuggest(keyword.value)
 }
 
 const submit = () => {
-  showSuggest.value = false
+  closeSuggest()
   emit('update:modelValue', keyword.value)
   emit('search', keyword.value.trim())
 }
@@ -95,16 +118,18 @@ watch(() => props.modelValue, (v) => {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 56px;
   background: var(--md-surface-container-lowest);
   border: 1px solid var(--md-outline-variant);
-  border-radius: 999px;
-  padding: 5px 5px 5px 18px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  border-radius: var(--md-radius-full);
+  padding: 4px 4px 4px 20px;
+  box-shadow: var(--md-shadow-1);
+  transition: border-color var(--md-motion-fast), box-shadow var(--md-motion-fast);
 }
+.search-box:hover { border-color: var(--md-outline); }
 .search-box:focus-within {
   border-color: var(--md-primary);
-  box-shadow: 0 4px 20px rgba(103, 80, 164, 0.18);
+  box-shadow: var(--md-focus-ring), var(--md-shadow-2);
 }
 .search-icon {
   flex: none;
@@ -118,6 +143,7 @@ watch(() => props.modelValue, (v) => {
   background: transparent;
   font-size: 15px;
   color: var(--md-on-surface);
+  min-height: var(--md-touch);
   padding: 8px 4px;
   font-family: inherit;
 }
@@ -131,14 +157,14 @@ watch(() => props.modelValue, (v) => {
   color: var(--md-on-primary);
   font-size: 14px;
   font-weight: 600;
-  padding: 10px 24px;
-  border-radius: 999px;
+  min-height: var(--md-touch);
+  padding: 10px 26px;
+  border-radius: var(--md-radius-full);
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: box-shadow var(--md-motion-fast), transform var(--md-motion-fast);
 }
-.search-submit:hover {
-  opacity: 0.88;
-}
+.search-submit:hover { box-shadow: var(--md-shadow-glow); }
+.search-submit:active { transform: scale(0.96); }
 .suggest-list {
   position: absolute;
   top: calc(100% + 8px);
@@ -147,8 +173,9 @@ watch(() => props.modelValue, (v) => {
   list-style: none;
   background: var(--md-surface-container-lowest);
   border: 1px solid var(--md-outline-variant);
-  border-radius: var(--md-radius-lg);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  border-radius: var(--md-radius-xl);
+  box-shadow: var(--md-shadow-3);
+  animation: card-in var(--md-motion) var(--md-ease-out) both;
   overflow: hidden;
   z-index: 60;
   padding: 6px;
@@ -157,6 +184,7 @@ watch(() => props.modelValue, (v) => {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: var(--md-touch);
   padding: 10px 14px;
   border-radius: var(--md-radius-md);
   cursor: pointer;
@@ -164,8 +192,9 @@ watch(() => props.modelValue, (v) => {
   color: var(--md-on-surface);
 }
 .suggest-list li:hover {
-  background: var(--md-surface-container);
+  background: var(--md-state-hover-neutral);
 }
+.suggest-list li:active { background: var(--md-state-press); }
 .suggest-icon {
   font-size: 12px;
   opacity: 0.6;

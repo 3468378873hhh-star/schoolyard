@@ -8,6 +8,7 @@ import com.example.campusblog.service.ArticleService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.CommentService;
 import com.example.campusblog.service.NotificationService;
+import com.example.campusblog.util.HtmlSanitizer;
 import com.example.campusblog.util.LocalCache;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -55,6 +56,8 @@ public class CommentController {
         Map<String, Object> result = new HashMap<>();
         comment.setParentId(comment.getParentId() == null ? 0L : comment.getParentId());
         comment.setStatus(1);
+        // 评论纯文本入库（v2.5.0 防存储型 XSS，前端亦按文本渲染）
+        comment.setContent(HtmlSanitizer.stripTags(comment.getContent()));
 
         boolean success = commentService.save(comment);
         result.put("success", success);
@@ -64,8 +67,8 @@ public class CommentController {
             result.put("data", comment);
             // 文章评论数 +1，并通知文章作者/被回复者（v2.0.0）
             articleService.incrementCommentCount(comment.getArticleId());
-            // comment_count 会出现在热门文章缓存里，失效之
-            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+            // comment_count 会出现在热门文章缓存里，情感洞察亦随评论变化
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT, LocalCache.NS_SMART);
             Article article = articleService.getById(comment.getArticleId());
             if (comment.getParentId() > 0) {
                 Comment parent = commentService.getById(comment.getParentId());

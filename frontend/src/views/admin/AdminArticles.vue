@@ -7,7 +7,7 @@
     
     <el-table :data="articles" border style="width: 100%; margin-top: 20px;">
       <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column prop="title" label="标题" />
+      <el-table-column prop="title" label="标题" min-width="280" show-overflow-tooltip />
       <el-table-column prop="categoryId" label="分类" width="120">
         <template #default="scope">
           {{ getCategoryName(scope.row.categoryId) }}
@@ -21,7 +21,7 @@
           </span>
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="180" />
+      <el-table-column prop="createdAt" label="创建时间" width="170" :formatter="fmtTime" />
       <el-table-column label="操作" width="180">
         <template #default="scope">
           <button @click="editArticle(scope.row)" class="action-btn edit-btn">编辑</button>
@@ -120,6 +120,8 @@ import { ref, onMounted, computed } from 'vue'
 import { getArticles, createArticle, updateArticle, deleteArticle as apiDeleteArticle, uploadImage } from '../../api/article'
 import { getCategories } from '../../api/category'
 import { getAllTags, createTag, bindTags } from '../../api/tag'
+import { formatDateTime } from '../../utils'
+const fmtTime = (_row, _col, value) => formatDateTime(value)
 
 const articles = ref([])
 const categories = ref([])
@@ -152,7 +154,7 @@ onMounted(() => {
 
 const loadArticles = async () => {
   try {
-    const res = await getArticles({ page: 1, size: 100 })
+    const res = await getArticles({ page: 1, size: 100, full: 1 })
     if (res.success) {
       articles.value = res.data
     }
@@ -336,7 +338,7 @@ const deleteArticle = async (id) => {
 
 <style scoped>
 .admin-articles {
-  background: white;
+  background: var(--md-surface-container-low);
   padding: 20px;
   border-radius: 10px;
 }

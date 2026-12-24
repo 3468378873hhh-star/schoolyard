@@ -2,8 +2,25 @@
   <div class="article-detail">
     <div class="reading-progress" :style="{ width: readingProgress + '%' }"></div>
 
-    <div v-if="loading" class="empty-tip">加载中...</div>
-    <div v-else-if="!article" class="empty-tip">文章不存在或已被删除，<router-link to="/">返回首页</router-link></div>
+    <div v-if="loading" class="skeleton-list" aria-label="文章加载中">
+      <div class="skeleton-card">
+        <div class="skeleton-lines">
+          <div class="skeleton-line title"></div>
+          <div class="skeleton-line short"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line short"></div>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="!article" class="empty-state">
+      <div class="empty-state-icon">📭</div>
+      <div class="empty-state-title">文章不存在或已被删除</div>
+      <p class="empty-state-text">它可能已被作者删除，或链接已经失效。</p>
+      <div class="empty-state-actions">
+        <router-link to="/" class="btn-primary">返回首页</router-link>
+      </div>
+    </div>
 
     <template v-else>
       <div class="article-content">
@@ -35,7 +52,7 @@
           <span v-if="categoryName" class="category">{{ categoryName }}</span>
           <span>❤ {{ formatCount(likeCount) }}</span>
           <span>⭐ {{ formatCount(favoriteCount) }}</span>
-          <span>💬 {{ formatCount(article.commentCount ?? comments.length) }}</span>
+          <span>💬 {{ article.commentCount != null ? formatCount(article.commentCount) : commentsLoading ? '—' : formatCount(comments.length) }}</span>
         </div>
 
         <div v-if="article.coverImage && !coverFailed" class="article-cover">
@@ -64,7 +81,7 @@
           </div>
         </section>
 
-        <div class="article-body" v-html="article.content"></div>
+        <div class="article-body" v-html="safeContent"></div>
 
         <div class="article-actions">
           <button class="action-btn like-btn" :class="{ active: liked }" @click="toggleLike">
@@ -88,7 +105,7 @@
         </div>
         <div class="sentiment-legend">
           <span><i class="legend-dot positive"></i>正面 {{ sentimentData.positive }}（{{ rateText(sentimentData.positiveRate) }}）</span>
-          <span><i class="legend-dot neutral"></i>中性 {{ sentimentData.neutral }}</span>
+          <span><i class="legend-dot neutral"></i>中性 {{ sentimentData.neutral }}（{{ sentimentData.neutralRate != null ? rateText(sentimentData.neutralRate) : percent(sentimentData.neutral) + '%' }}）</span>
           <span><i class="legend-dot negative"></i>负面 {{ sentimentData.negative }}（{{ rateText(sentimentData.negativeRate) }}）</span>
           <span class="sentiment-total">共 {{ sentimentData.total }} 条评论</span>
         </div>
@@ -97,7 +114,7 @@
 
       <!-- 评论区 -->
       <section class="comments-section">
-        <h2 class="comments-title">评论（{{ comments.length }}）</h2>
+        <h2 class="comments-title">评论<template v-if="!commentsLoading">（{{ comments.length }}）</template></h2>
 
         <div v-if="currentUser" class="comment-form">
           <UserAvatar :avatar="currentUser.avatar" :name="currentUser.nickname || currentUser.username" :size="36" />
@@ -114,7 +131,15 @@
           <router-link to="/login">请先登录</router-link> 后发表评论
         </div>
 
-        <div v-if="commentTree.length" class="comments-list">
+        <div v-if="commentsLoading" class="skeleton-list" aria-label="评论加载中">
+          <div v-for="n in 2" :key="n" class="skeleton-card">
+            <div class="skeleton-lines">
+              <div class="skeleton-line short"></div>
+              <div class="skeleton-line"></div>
+            </div>
+          </div>
+        </div>
+        <div v-else-if="commentTree.length" class="comments-list">
           <CommentItem
             v-for="comment in commentTree"
             :key="comment.id"
@@ -124,6 +149,29 @@
           />
         </div>
         <p v-else class="empty-tip small">还没有评论，来抢沙发吧</p>
+      </section>
+
+      <!-- 相关推荐（v2.5.0）：同分类/共同标签 -->
+      <section class="related-section">
+        <h2 class="section-heading">📚 相关推荐</h2>
+        <div v-if="relatedLoading" class="skeleton-list" aria-label="相关推荐加载中">
+          <div v-for="n in 2" :key="n" class="skeleton-card">
+            <div class="skeleton-cover"></div>
+            <div class="skeleton-lines">
+              <div class="skeleton-line title"></div>
+              <div class="skeleton-line short"></div>
+            </div>
+          </div>
+        </div>
+        <div v-else-if="relatedArticles.length" class="related-list">
+          <ArticleCard
+            v-for="item in relatedArticles"
+            :key="item.id"
+            :article="item"
+            :category-name="getCategoryName(item.categoryId)"
+          />
+        </div>
+        <p v-else class="empty-tip small">暂无相关文章，去首页看看最新内容吧</p>
       </section>
     </template>
   </div>
@@ -135,6 +183,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import UserAvatar from '../components/UserAvatar.vue'
 import CommentItem from '../components/CommentItem.vue'
+import ArticleCard from '../components/ArticleCard.vue'
 import { getArticleById } from '../api/article'
 import { getCategories } from '../api/category'
 import { getCommentsByArticleId, createComment } from '../api/comment'
@@ -144,11 +193,12 @@ import {
   getArticleState,
   getArticleSummary,
   getArticleSentiment,
+  getRelatedArticles,
   followUser,
   unfollowUser,
   getFollowStatus
 } from '../api/social'
-import { getCurrentUser, formatCount, formatDate, buildCommentTree, copyToClipboard, gradientStyle } from '../utils'
+import { getCurrentUser, formatCount, formatDate, buildCommentTree, copyToClipboard, gradientStyle, sanitizeHtml } from '../utils'
 
 const route = useRoute()
 const router = useRouter()
@@ -167,6 +217,9 @@ const likeCount = ref(0)
 const favoriteCount = ref(0)
 const summaryData = ref(null)
 const sentimentData = ref(null)
+const commentsLoading = ref(true)
+const relatedArticles = ref([])
+const relatedLoading = ref(true)
 const commentSubmitting = ref(false)
 const coverFailed = ref(false)
 
@@ -177,6 +230,10 @@ const isOwnArticle = computed(() =>
   currentUser.value && article.value && String(currentUser.value.id) === String(article.value.authorId)
 )
 const commentTree = computed(() => buildCommentTree(comments.value))
+// 正文渲染前白名单净化（覆盖存量数据，防存储型 XSS）
+const safeContent = computed(() => sanitizeHtml(article.value?.content || ''))
+const getCategoryName = (categoryId) =>
+  categories.value.find((c) => c.id === categoryId)?.name || '' 
 
 const percent = (value) => {
   const total = sentimentData.value?.total || 0
@@ -193,6 +250,10 @@ const loadArticle = async (id) => {
   article.value = null
   summaryData.value = null
   sentimentData.value = null
+  comments.value = []
+  commentsLoading.value = true
+  relatedArticles.value = []
+  relatedLoading.value = true
   try {
     const res = await getArticleById(id, currentUser.value?.id)
     if (res.success && res.data) {
@@ -210,6 +271,9 @@ const loadArticle = async (id) => {
     loadSummary(id)
     loadSentiment(id)
     loadFollowStatus()
+    loadRelated(id)
+  } else {
+    relatedLoading.value = false
   }
   loadComments(id)
 }
@@ -267,11 +331,28 @@ const loadCategories = async () => {
 }
 
 const loadComments = async (articleId) => {
+  commentsLoading.value = true
   try {
     const res = await getCommentsByArticleId(articleId)
     if (res.success) comments.value = res.data || []
   } catch (err) {
     console.error('加载评论失败:', err)
+  } finally {
+    commentsLoading.value = false
+  }
+}
+
+const loadRelated = async (id) => {
+  relatedLoading.value = true
+  try {
+    const res = await getRelatedArticles(id, 4)
+    if (res.success) {
+      relatedArticles.value = (res.data || []).filter((a) => String(a.id) !== String(id))
+    }
+  } catch (err) {
+    console.error('加载相关推荐失败:', err)
+  } finally {
+    relatedLoading.value = false
   }
 }
 
@@ -414,20 +495,26 @@ const goKeywordSearch = (word) => {
   position: fixed;
   top: 0;
   left: 0;
-  height: 4px;
+  height: 3px;
+  border-radius: 0 var(--md-radius-full) var(--md-radius-full) 0;
   background: linear-gradient(90deg, var(--md-primary), var(--md-tertiary));
+  box-shadow: 0 1px 8px color-mix(in srgb, var(--md-primary) 55%, transparent);
   z-index: 1100;
   transition: width 0.1s linear;
 }
 .article-content {
   background: var(--md-surface-container-low);
-  padding: 36px;
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+  box-shadow: var(--md-shadow-1);
+  padding: 40px;
   border-radius: var(--md-radius-xl);
   margin-bottom: 24px;
 }
 .article-title {
-  font-size: 30px;
-  line-height: 1.4;
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
   color: var(--md-on-surface);
   margin-bottom: 20px;
 }
@@ -486,11 +573,13 @@ const goKeywordSearch = (word) => {
   width: 100%;
   max-height: 420px;
   object-fit: cover;
-  border-radius: var(--md-radius-lg);
+  object-position: center 38%;
+  border-radius: var(--md-radius-xl);
+  box-shadow: var(--md-shadow-1);
 }
 .cover-fallback {
   height: 220px;
-  border-radius: var(--md-radius-lg);
+  border-radius: var(--md-radius-xl);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -533,17 +622,104 @@ const goKeywordSearch = (word) => {
   font-size: 11px;
 }
 .article-body {
-  line-height: 1.9;
+  max-width: 72ch;
+  margin: 0 auto;
+  line-height: 1.8;
   color: var(--md-on-surface);
-  font-size: 16px;
+  font-size: 16.5px;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .article-body :deep(p) {
-  margin-bottom: 16px;
+  margin-bottom: 1.1em;
 }
+.article-body :deep(h1),
+.article-body :deep(h2),
+.article-body :deep(h3),
+.article-body :deep(h4) {
+  line-height: 1.4;
+  font-weight: 800;
+  margin: 1.6em 0 0.7em;
+}
+.article-body :deep(h1) { font-size: 26px; }
+.article-body :deep(h2) {
+  font-size: 22px;
+  padding-left: 12px;
+  border-left: 4px solid var(--md-primary);
+}
+.article-body :deep(h3) { font-size: 19px; }
+.article-body :deep(h4) { font-size: 17px; }
+.article-body :deep(a) {
+  color: var(--md-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--md-primary) 45%, transparent);
+}
+.article-body :deep(a:hover) { text-decoration-color: var(--md-primary); }
+.article-body :deep(blockquote) {
+  margin: 1.4em 0;
+  padding: 14px 20px;
+  border-left: 4px solid var(--md-tertiary);
+  border-radius: 0 var(--md-radius-md) var(--md-radius-md) 0;
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+.article-body :deep(blockquote p:last-child) { margin-bottom: 0; }
+.article-body :deep(code) {
+  font-family: var(--md-font-mono);
+  font-size: 0.88em;
+  background: var(--md-surface-container-high);
+  border-radius: var(--md-radius-xs);
+  padding: 2px 6px;
+}
+.article-body :deep(pre) {
+  margin: 1.4em 0;
+  padding: 18px 20px;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-surface-container-high);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  line-height: 1.65;
+}
+.article-body :deep(pre code) {
+  background: transparent;
+  padding: 0;
+  font-size: 13.5px;
+}
+.article-body :deep(ul),
+.article-body :deep(ol) {
+  margin: 0 0 1.1em;
+  padding-left: 1.6em;
+}
+.article-body :deep(li) { margin-bottom: 0.4em; }
+.article-body :deep(hr) {
+  border: none;
+  height: 1px;
+  margin: 2em auto;
+  width: 55%;
+  background: linear-gradient(90deg, transparent, var(--md-outline-variant), transparent);
+}
+.article-body :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.4em 0;
+  font-size: 14.5px;
+  display: block;
+  overflow-x: auto;
+}
+.article-body :deep(th),
+.article-body :deep(td) {
+  border: 1px solid var(--md-outline-variant);
+  padding: 9px 13px;
+  text-align: left;
+}
+.article-body :deep(th) { background: var(--md-surface-container); }
 .article-body :deep(img) {
   max-width: 100%;
-  border-radius: var(--md-radius-md);
+  height: auto;
+  border-radius: var(--md-radius-lg);
+  box-shadow: var(--md-shadow-1);
+  margin: 0.6em 0;
 }
 .article-actions {
   display: flex;
@@ -554,20 +730,23 @@ const goKeywordSearch = (word) => {
   border-top: 1px solid var(--md-outline-variant);
 }
 .action-btn {
+  min-height: var(--md-touch);
   padding: 11px 24px;
-  border: none;
-  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
+  border-radius: var(--md-radius-full);
   cursor: pointer;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   font-family: inherit;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
-  transition: all 0.2s;
+  transition: transform var(--md-motion-fast), box-shadow var(--md-motion-fast), background-color var(--md-motion-fast);
 }
 .action-btn:hover {
   transform: translateY(-1px);
+  box-shadow: var(--md-shadow-1);
 }
+.action-btn:active { transform: scale(0.97); }
 .like-btn.active {
   background: var(--md-tertiary-container);
   color: var(--md-on-tertiary-container);
@@ -627,6 +806,8 @@ html.dark .favorite-btn.active {
 }
 .comments-section {
   background: var(--md-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+  box-shadow: var(--md-shadow-1);
   padding: 30px 36px;
   border-radius: var(--md-radius-xl);
 }
@@ -657,6 +838,7 @@ html.dark .favorite-btn.active {
 }
 .comment-input:focus {
   border-color: var(--md-primary);
+  box-shadow: var(--md-focus-ring);
 }
 .comment-form-actions {
   display: flex;
@@ -669,6 +851,13 @@ html.dark .favorite-btn.active {
 }
 .empty-tip.small {
   padding: 24px;
+}
+.related-section {
+  margin-top: 8px;
+}
+.related-list {
+  display: grid;
+  gap: 16px;
 }
 @media (max-width: 640px) {
   .article-content,

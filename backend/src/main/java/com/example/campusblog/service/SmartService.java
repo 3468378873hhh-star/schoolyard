@@ -82,8 +82,27 @@ public class SmartService {
             pickedIdx = mmrSelect(sentences, rank, 3, 0.7);
             pickedIdx.sort(Integer::compareTo);
         }
-        List<String> keyPoints = pickedIdx.stream().map(sentences::get).collect(Collectors.toList());
-        result.put("summary", String.join("", keyPoints));
+        List<String> picked = pickedIdx.stream().map(sentences::get).collect(Collectors.toList());
+        // 去重（v2.5.0）：summary 与 keyPoints 不再重复同一批句子。
+        // 有作者摘要时用作者摘要，keyPoints 为抽取句；否则 summary 取首个抽取句
+        // （截断 160 字），keyPoints 取其余抽取句。短文也不再整篇复制。
+        String authorSummary = article.getSummary() == null ? "" : article.getSummary().trim();
+        String summary;
+        List<String> keyPoints;
+        if (!authorSummary.isBlank()) {
+            summary = authorSummary;
+            keyPoints = picked.stream()
+                    .filter(s -> !summary.contains(s) && !s.contains(summary))
+                    .collect(Collectors.toList());
+        } else if (!picked.isEmpty()) {
+            String first = picked.get(0);
+            summary = first.length() > 160 ? first.substring(0, 160) + "…" : first;
+            keyPoints = new ArrayList<>(picked.subList(1, picked.size()));
+        } else {
+            summary = "";
+            keyPoints = List.of();
+        }
+        result.put("summary", summary);
         result.put("keyPoints", keyPoints);
         result.put("keywords", keywords);
         return result;
@@ -250,12 +269,13 @@ public class SmartService {
                 .comparingDouble((String w) -> score.getOrDefault(w, 0.0)).reversed()
                 .thenComparing(Comparator.comparingInt((String w) -> counts.get(w)).reversed());
         words.sort(byScore);
-        // 去掉包含已选高频词的碎片 ngram（如已选「组件」则丢「让组件逻」）
+        // 去碎片（v2.5.0 加强）：与已选词互为子串、或字符 bigram 高度重叠的
+        // ngram 碎片一律丢弃（如已选「校园生活」则丢「园生活」「校园生」）
         List<String> kept = new ArrayList<>();
         for (String w : words) {
             boolean fragment = false;
             for (String k : kept) {
-                if (w.length() > k.length() && w.contains(k) && counts.get(w) <= counts.get(k)) {
+                if (w.contains(k) || k.contains(w) || bigramJaccard(w, k) > 0.5) {
                     fragment = true;
                     break;
                 }
@@ -394,11 +414,30 @@ public class SmartService {
 
     private boolean containsStopChar(String gram) {
         for (char c : gram.toCharArray()) {
-            if ("的了是在和与或也都就而及等之们很这那".indexOf(c) >= 0) {
+            // 停用字表（v2.5.0 扩充）：含虚词/代词/语气词的 ngram 多为碎片
+            if ("的了是在和与或也都就而及等之们很这那我你他她它个上中下里到去来把被让给从向于以不没还有要会能可对为着过地得么呢吧啊哦嗯其此该每各某何怎哪谁什".indexOf(c) >= 0) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** 两词字符 bigram 的 Jaccard 相似度，用于关键词碎片去重 */
+    private double bigramJaccard(String a, String b) {
+        if (a.length() < 2 || b.length() < 2) {
+            return 0;
+        }
+        Set<String> ga = new HashSet<>();
+        Set<String> gb = new HashSet<>();
+        for (int i = 0; i + 2 <= a.length(); i++) {
+            ga.add(a.substring(i, i + 2));
+        }
+        for (int i = 0; i + 2 <= b.length(); i++) {
+            gb.add(b.substring(i, i + 2));
+        }
+        long common = ga.stream().filter(gb::contains).count();
+        int union = ga.size() + gb.size() - (int) common;
+        return union == 0 ? 0 : (double) common / union;
     }
 
     private boolean isAscii(String w) {
@@ -566,15 +605,20 @@ public class SmartService {
         int total = contents.size();
         double positiveRate = total == 0 ? 0 : Math.round(positive * 1000.0 / total) / 1000.0;
         double negativeRate = total == 0 ? 0 : Math.round(negative * 1000.0 / total) / 1000.0;
+        double neutralRate = total == 0 ? 0 : Math.round(neutral * 1000.0 / total) / 1000.0;
+        // 结论按实际占比最大者生成并带百分比，与数据一致（v2.5.0）
         String suggestion;
         if (total == 0) {
             suggestion = "暂无评论，邀请读者留下第一条评论吧";
-        } else if (negativeRate >= 0.4) {
-            suggestion = "负面评论占比较高，建议作者查看评论并回应读者疑问";
-        } else if (positiveRate >= 0.6) {
-            suggestion = "读者反响积极，可以考虑写续篇或系列文章";
+        } else if (negative >= positive && negative >= neutral && negativeRate >= 0.3) {
+            suggestion = "负面评论占比最高（" + Math.round(negativeRate * 100)
+                    + "%），建议作者查看评论并回应读者疑问";
+        } else if (positive >= neutral && positive >= negative) {
+            suggestion = "正面评论占比最高（" + Math.round(positiveRate * 100)
+                    + "%），读者反响积极，可以考虑写续篇或系列文章";
         } else {
-            suggestion = "评论以中性讨论为主，可以在文末抛出问题引导互动";
+            suggestion = "中性评论占比最高（" + Math.round(neutralRate * 100)
+                    + "%），以讨论为主，可以在文末抛出问题引导互动";
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("positive", positive);
@@ -582,6 +626,7 @@ public class SmartService {
         result.put("negative", negative);
         result.put("total", total);
         result.put("positiveRate", positiveRate);
+        result.put("neutralRate", neutralRate);
         result.put("negativeRate", negativeRate);
         result.put("avgScore", total == 0 ? 0 : Math.round(totalScore * 100.0 / total) / 100.0);
         result.put("suggestion", suggestion);
@@ -618,10 +663,15 @@ public class SmartService {
      */
     public Map<String, Object> recommend(Long userId, int limit) {
         int lim = Math.max(1, Math.min(limit, 20));
+        // 候选只查卡片字段（不含正文 content，v2.5.0 减负），上限 300
         List<Article> candidates = articleMapper.selectList(new LambdaQueryWrapper<Article>()
+                .select(Article::getId, Article::getTitle, Article::getSummary,
+                        Article::getCategoryId, Article::getAuthorId, Article::getCoverImage,
+                        Article::getViewCount, Article::getLikeCount, Article::getCommentCount,
+                        Article::getStatus, Article::getCreatedAt, Article::getUpdatedAt)
                 .eq(Article::getStatus, 1)
                 .orderByDesc(Article::getViewCount)
-                .last("LIMIT 500"));
+                .last("LIMIT 300"));
         Map<Long, Article> candidateById = new HashMap<>();
         for (Article a : candidates) {
             candidateById.put(a.getId(), a);
@@ -1028,5 +1078,54 @@ public class SmartService {
 
     private int nz(Integer v) {
         return v == null ? 0 : v;
+    }
+
+    /**
+     * 相关文章（v2.5.0 文末推荐）：同分类 + 共同标签打分，
+     * 共同标签每个 +2、同分类 +1.5、热度微调；不足时补热门。排除自身。
+     */
+    public List<Article> relatedArticles(Article article, int limit) {
+        int lim = Math.max(1, Math.min(limit, 12));
+        Set<Long> myTagIds = new HashSet<>();
+        for (Map<String, Object> row : safeRows(
+                "SELECT tag_id FROM article_tags WHERE article_id = ?", article.getId())) {
+            myTagIds.add(toLong(row.get("tag_id")));
+        }
+        Map<Long, Integer> sharedTags = new HashMap<>();
+        if (!myTagIds.isEmpty()) {
+            String ph = placeholders(myTagIds.size());
+            List<Object> args = new ArrayList<>(myTagIds);
+            args.add(article.getId());
+            for (Map<String, Object> row : safeRows(
+                    "SELECT article_id, COUNT(*) AS c FROM article_tags WHERE tag_id IN (" + ph
+                            + ") AND article_id <> ? GROUP BY article_id",
+                    args.toArray())) {
+                sharedTags.put(toLong(row.get("article_id")),
+                        (int) toLong(row.get("c")));
+            }
+        }
+        LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<Article>()
+                .select(Article::getId, Article::getTitle, Article::getSummary,
+                        Article::getCategoryId, Article::getAuthorId, Article::getCoverImage,
+                        Article::getViewCount, Article::getLikeCount, Article::getCommentCount,
+                        Article::getStatus, Article::getCreatedAt, Article::getUpdatedAt)
+                .eq(Article::getStatus, 1)
+                .ne(Article::getId, article.getId())
+                .orderByDesc(Article::getViewCount)
+                .last("LIMIT 300");
+        List<Article> pool = articleMapper.selectList(wrapper);
+        pool.sort(Comparator.comparingDouble((Article a) -> {
+            double score = sharedTags.getOrDefault(a.getId(), 0) * 2.0;
+            if (article.getCategoryId() != null
+                    && article.getCategoryId().equals(a.getCategoryId())) {
+                score += 1.5;
+            }
+            if (article.getAuthorId() != null
+                    && article.getAuthorId().equals(a.getAuthorId())) {
+                score += 0.5;
+            }
+            return score + Math.log1p(hotRaw(a)) / 100.0;
+        }).reversed());
+        return new ArrayList<>(pool.subList(0, Math.min(lim, pool.size())));
     }
 }

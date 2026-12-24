@@ -6,6 +6,7 @@ import com.example.campusblog.service.ArticleService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.NotificationService;
 import com.example.campusblog.service.SocialService;
+import com.example.campusblog.util.HtmlSanitizer;
 import com.example.campusblog.util.LocalCache;
 import com.example.campusblog.util.Responses;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -25,24 +26,54 @@ public class ArticleController {
     private final NotificationService notificationService;
     private final BehaviorService behaviorService;
     private final LocalCache localCache;
+    private final SearchController searchController;
 
     public ArticleController(ArticleService articleService, SocialService socialService,
                              NotificationService notificationService, BehaviorService behaviorService,
-                             LocalCache localCache) {
+                             LocalCache localCache, SearchController searchController) {
         this.articleService = articleService;
         this.socialService = socialService;
         this.notificationService = notificationService;
         this.behaviorService = behaviorService;
         this.localCache = localCache;
+        this.searchController = searchController;
+    }
+
+    /** 文章写操作后失效相关公共缓存 */
+    private void invalidateArticleCaches() {
+        localCache.invalidate(LocalCache.NS_ARTICLE_HOT, LocalCache.NS_SEARCH,
+                LocalCache.NS_RECOMMEND, LocalCache.NS_SMART);
+    }
+
+    /** 入库前净化（v2.5.0 存储型 XSS）：正文白名单、标题/摘要纯文本、封面 URL 协议校验 */
+    private void sanitizeArticle(Article article) {
+        if (article.getTitle() != null) {
+            article.setTitle(HtmlSanitizer.stripTags(article.getTitle()));
+        }
+        if (article.getSummary() != null) {
+            article.setSummary(HtmlSanitizer.stripTags(article.getSummary()));
+        }
+        if (article.getContent() != null) {
+            article.setContent(HtmlSanitizer.sanitize(article.getContent()));
+        }
+        String cover = article.getCoverImage();
+        if (cover != null && !cover.isBlank()
+                && !cover.trim().startsWith("/") && !cover.trim().startsWith("http://")
+                && !cover.trim().startsWith("https://")) {
+            article.setCoverImage(null);
+        }
     }
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> list(
             @RequestParam(required = false) Long categoryId,
             @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        // MyBatis-Plus 数据库分页（v1.2.0 前为内存 subList 分页）
-        IPage<Article> result = articleService.pageArticles(categoryId, page, size);
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) Boolean full) {
+        // 列表默认不返回正文减负（v2.5.0）；后台编辑传 full=1 取正文
+        IPage<Article> result = Boolean.TRUE.equals(full)
+                ? articleService.pageArticlesFull(categoryId, page, size)
+                : articleService.pageArticles(categoryId, page, size);
         Map<String, Object> body = new HashMap<>();
         body.put("success", true);
         body.put("data", result.getRecords());
@@ -161,13 +192,14 @@ public class ArticleController {
     @PostMapping
     public ResponseEntity<Map<String, Object>> create(@RequestBody Article article) {
         Map<String, Object> result = new HashMap<>();
+        sanitizeArticle(article);
         article.setViewCount(0);
         article.setLikeCount(0);
         article.setCommentCount(0);
 
         boolean success = articleService.save(article);
         if (success) {
-            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+            invalidateArticleCaches();
         }
         result.put("success", success);
         result.put("message", success ? "创建成功" : "创建失败");
@@ -187,10 +219,11 @@ public class ArticleController {
     public ResponseEntity<Map<String, Object>> update(@PathVariable Long id, @RequestBody Article article) {
         Map<String, Object> result = new HashMap<>();
         article.setId(id);
+        sanitizeArticle(article);
 
         boolean success = articleService.updateById(article);
         if (success) {
-            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+            invalidateArticleCaches();
         }
         result.put("success", success);
         result.put("message", success ? "更新成功" : "更新失败");
@@ -203,19 +236,31 @@ public class ArticleController {
 
         boolean success = articleService.removeById(id);
         if (success) {
-            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+            invalidateArticleCaches();
         }
         result.put("success", success);
         result.put("message", success ? "删除成功" : "删除失败");
         return ResponseEntity.ok(result);
     }
 
+    /**
+     * 旧版文章搜索（兼容保留，v2.5.0 统一走搜索中心逻辑）：
+     * 支持 BM25 相关性与拼音匹配，返回结构与旧版一致 {success, data:[文章]}，另附 total。
+     */
     @GetMapping("/search")
     public ResponseEntity<Map<String, Object>> search(@RequestParam String keyword) {
+        ResponseEntity<Map<String, Object>> unified = searchController.search(
+                keyword, null, null, "relevance", "article", null, 1, 50);
+        Map<String, Object> body = unified.getBody();
         Map<String, Object> result = new HashMap<>();
-        List<Article> articles = articleService.search(keyword);
         result.put("success", true);
-        result.put("data", articles);
+        if (body != null && body.get("data") instanceof Map<?, ?> data) {
+            result.put("data", data.get("articles"));
+            result.put("total", data.get("articleTotal"));
+        } else {
+            result.put("data", List.of());
+            result.put("total", 0);
+        }
         return ResponseEntity.ok(result);
     }
 }

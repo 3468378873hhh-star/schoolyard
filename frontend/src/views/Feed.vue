@@ -14,7 +14,16 @@
       <button class="btn-tonal small" @click="router.push('/videos')">去发现创作者</button>
     </div>
 
-    <div v-if="loading" class="empty-tip">加载中...</div>
+    <div v-if="loading" class="skeleton-list" aria-label="动态加载中">
+      <div v-for="n in 3" :key="n" class="skeleton-card">
+        <div class="skeleton-cover"></div>
+        <div class="skeleton-lines">
+          <div class="skeleton-line title"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line short"></div>
+        </div>
+      </div>
+    </div>
     <div v-else-if="!items.length" class="empty-state">
       <div class="empty-state-icon">🌤️</div>
       <div class="empty-state-title">暂无动态</div>
@@ -178,6 +187,7 @@ onMounted(() => loadFeed(1))
   border-radius: var(--md-radius-lg);
   flex: none;
   object-fit: cover;
+  object-position: left center;
 }
 .feed-cover {
   position: relative;

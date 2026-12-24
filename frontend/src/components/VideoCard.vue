@@ -3,7 +3,7 @@
     <div class="video-cover" :style="gradientStyle(video.coverGradient, video.id)">
       <img v-if="!coverFailed" :src="sceneCover" alt="" class="cover-img" loading="lazy" decoding="async" @error="coverFailed = true" />
       <span class="play-icon">▶</span>
-      <span v-if="isShort" class="short-badge">Shorts</span>
+      <span v-if="isShort" class="short-badge">⚡ Shorts</span>
       <span v-if="durationText" class="duration-badge">{{ durationText }}</span>
     </div>
     <div class="video-info">
@@ -53,7 +53,10 @@ const goChannel = () => {
   border-radius: var(--md-radius-lg);
   overflow: hidden;
   background: var(--md-surface-container-low);
-  transition: transform 0.2s, box-shadow 0.2s;
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+  box-shadow: var(--md-shadow-1);
+  transition: transform var(--md-motion) var(--md-ease-out), box-shadow var(--md-motion),
+    border-color var(--md-motion);
   text-decoration: none;
   color: inherit;
   -webkit-tap-highlight-color: transparent;
@@ -68,8 +71,10 @@ const goChannel = () => {
 }
 .video-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--md-shadow-2);
+  border-color: color-mix(in srgb, var(--md-primary) 35%, transparent);
 }
+.video-card:active { transform: translateY(-1px) scale(0.99); }
 .video-cover {
   position: relative;
   overflow: hidden;
@@ -78,8 +83,20 @@ const goChannel = () => {
   align-items: center;
   justify-content: center;
 }
+.video-card.short {
+  border-radius: var(--md-radius-xl);
+  border-color: color-mix(in srgb, #e62117 32%, transparent);
+}
 .video-card.short .video-cover {
   aspect-ratio: 9 / 16;
+}
+/* Shorts 竖卡裁横图：取右侧场景区，避开左侧文字残字（v2.5.0） */
+.video-card.short .cover-img {
+  object-position: 82% center;
+}
+.video-card.short .video-info {
+  padding: 10px 12px 12px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, #e62117 7%, transparent));
 }
 .cover-img {
   position: absolute;
@@ -87,6 +104,17 @@ const goChannel = () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--md-motion-slow) var(--md-ease-out);
+}
+.video-card:hover .cover-img { transform: scale(1.06); }
+/* 封面底部渐隐，徽标/标题更易读 */
+.video-cover::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 45%;
+  background: linear-gradient(180deg, transparent, rgba(20, 10, 40, 0.38));
+  pointer-events: none;
 }
 .play-icon {
   position: relative;
@@ -94,18 +122,25 @@ const goChannel = () => {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(20, 10, 40, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 20px;
   padding-left: 3px;
-  transition: transform 0.2s, background 0.2s;
+  opacity: 0.92;
+  transition: transform var(--md-motion) var(--md-ease-out), background-color var(--md-motion), opacity var(--md-motion);
 }
 .video-card:hover .play-icon {
-  transform: scale(1.12);
+  transform: scale(1.14);
   background: var(--md-primary);
+  color: var(--md-on-primary);
+  opacity: 1;
+  box-shadow: var(--md-shadow-glow);
 }
 .short-badge {
   position: absolute;
@@ -116,24 +151,30 @@ const goChannel = () => {
   color: #fff;
   font-size: 11px;
   font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
+  letter-spacing: 0.04em;
+  padding: 3px 9px;
+  border-radius: var(--md-radius-full);
+  box-shadow: var(--md-shadow-1);
 }
 .duration-badge {
   position: absolute;
   z-index: 1;
   right: 10px;
   bottom: 10px;
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(20, 10, 40, 0.66);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   color: #fff;
   font-size: 12px;
-  padding: 2px 7px;
-  border-radius: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: var(--md-radius-sm);
 }
 .video-info {
   display: flex;
   gap: 10px;
-  padding: 12px 14px 14px;
+  padding: 14px 14px 16px;
 }
 .author-avatar {
   margin-top: 2px;
@@ -144,7 +185,9 @@ const goChannel = () => {
 }
 .video-title {
   font-size: 15px;
+  font-weight: 700;
   line-height: 1.45;
+  transition: color var(--md-motion-fast);
   color: var(--md-on-surface);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -152,17 +195,21 @@ const goChannel = () => {
   overflow: hidden;
   margin-bottom: 4px;
 }
+.video-card:hover .video-title { color: var(--md-primary); }
 .video-author {
-  font-size: 13px;
+  font-size: var(--md-type-label);
+  font-weight: 600;
   color: var(--md-on-surface-variant);
   margin-bottom: 2px;
+  transition: color var(--md-motion-fast);
 }
 .video-author:hover {
   color: var(--md-primary);
 }
 .video-meta {
-  font-size: 12px;
+  font-size: var(--md-type-caption);
   color: var(--md-on-surface-variant);
+  font-variant-numeric: tabular-nums;
 }
 .video-card.short .video-title {
   font-size: 13px;

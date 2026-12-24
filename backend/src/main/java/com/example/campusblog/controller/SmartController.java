@@ -44,26 +44,73 @@ public class SmartController {
 
     @GetMapping("/api/smart/article/{id}/summary")
     public ResponseEntity<Map<String, Object>> summary(@PathVariable Long id) {
-        Article article = articleMapper.selectById(id);
-        if (article == null) {
+        // 摘要缓存 300s（v2.5.0），文章更新时失效 NS_SMART
+        Map<String, Object> data = localCache.getOrLoad(LocalCache.NS_SMART, "summary=" + id, 300,
+                new TypeReference<Map<String, Object>>() {
+                }, () -> {
+                    Article article = articleMapper.selectById(id);
+                    return article == null ? null : smartService.summarize(article);
+                });
+        if (data == null) {
             return Responses.fail("文章不存在");
         }
-        return Responses.ok(smartService.summarize(article));
+        return Responses.ok(data);
     }
 
     @GetMapping("/api/smart/article/{id}/sentiment")
     public ResponseEntity<Map<String, Object>> sentiment(@PathVariable Long id) {
-        Article article = articleMapper.selectById(id);
-        if (article == null) {
+        // 情感缓存 60s（v2.5.0），新评论时失效 NS_SMART
+        Map<String, Object> data = localCache.getOrLoad(LocalCache.NS_SMART, "sentiment=" + id, 60,
+                new TypeReference<Map<String, Object>>() {
+                }, () -> articleMapper.selectById(id) == null ? null : smartService.sentiment(id));
+        if (data == null) {
             return Responses.fail("文章不存在");
         }
-        return Responses.ok(smartService.sentiment(id));
+        return Responses.ok(data);
+    }
+
+    /** 相关文章（v2.5.0）：同分类/共同标签，文末推荐用，缓存 120s */
+    @GetMapping("/api/smart/article/{id}/related")
+    public ResponseEntity<Map<String, Object>> related(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "4") int limit) {
+        int lim = Math.max(1, Math.min(limit, 12));
+        List<Article> related = localCache.getOrLoad(LocalCache.NS_SMART,
+                "related=" + id + "&limit=" + lim, 120,
+                new TypeReference<List<Article>>() {
+                }, () -> {
+                    Article article = articleMapper.selectById(id);
+                    if (article == null) {
+                        return null;
+                    }
+                    List<Article> list = smartService.relatedArticles(article, lim);
+                    articleService.fillAuthorInfo(list);
+                    return list;
+                });
+        if (related == null) {
+            return Responses.fail("文章不存在");
+        }
+        return Responses.ok(related);
     }
 
     @GetMapping("/api/smart/recommend")
     public ResponseEntity<Map<String, Object>> recommend(
             @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "8") int limit) {
+        // 游客冷启动推荐缓存 60s（v2.5.0）：无个性化状态可共享；
+        // 登录用户走实时计算（候选已瘦身不查正文）
+        if (userId == null) {
+            int lim = Math.max(1, Math.min(limit, 20));
+            Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_RECOMMEND,
+                    "guest&limit=" + lim, 60,
+                    new TypeReference<Map<String, Object>>() {
+                    }, () -> doRecommend(null, lim));
+            return ResponseEntity.ok(cached);
+        }
+        return ResponseEntity.ok(doRecommend(userId, limit));
+    }
+
+    private Map<String, Object> doRecommend(Long userId, int limit) {
         Map<String, Object> result = smartService.recommend(userId, limit);
         @SuppressWarnings("unchecked")
         List<Article> articles = (List<Article>) result.get("articles");
@@ -73,7 +120,7 @@ public class SmartController {
         body.put("data", articles);
         body.put("reasons", result.get("reasons"));
         body.put("scores", result.get("scores"));
-        return ResponseEntity.ok(body);
+        return body;
     }
 
     /** 标签云：文章 + 视频标签使用计数（本地缓存 120s，v2.2.0） */

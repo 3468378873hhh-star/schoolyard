@@ -88,6 +88,7 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { register } from '../api/user'
 
 const router = useRouter()
@@ -216,7 +217,7 @@ const handleRegister = async () => {
     const res = await register(form)
     
     if (res.success) {
-      alert('注册成功！请登录')
+      ElMessage.success('注册成功！请登录')
       router.push('/login')
     } else {
       if (res.errors) {
@@ -226,12 +227,18 @@ const handleRegister = async () => {
           }
         })
       } else {
-        alert(res.message)
+        ElMessage.error(res.message || '注册失败')
       }
     }
   } catch (err) {
     console.error('注册失败:', err)
-    alert('注册失败，请稍后重试')
+    const fieldErrors = err?.response?.data?.errors
+    if (fieldErrors) {
+      Object.keys(fieldErrors).forEach((key) => {
+        if (errors[key] !== undefined) errors[key] = fieldErrors[key]
+      })
+    }
+    // 其余请求失败 toast 由拦截器统一提示
   } finally {
     isSubmitting.value = false
   }
@@ -253,7 +260,7 @@ const goToLogin = () => {
 
 .register-container {
   width: 450px;
-  background: white;
+  background: var(--md-surface-container-low);
   padding: 40px;
   border-radius: 15px;
   box-shadow: 0 5px 30px rgba(0, 0, 0, 0.1);
@@ -263,7 +270,7 @@ const goToLogin = () => {
   text-align: center;
   font-size: 28px;
   margin-bottom: 30px;
-  color: #333;
+  color: var(--md-on-surface);
 }
 
 .register-form {
@@ -280,13 +287,13 @@ const goToLogin = () => {
 
 .form-item label {
   font-size: 14px;
-  color: #666;
+  color: var(--md-on-surface-variant);
   font-weight: 500;
 }
 
 .form-input {
   padding: 12px 15px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--md-outline-variant);
   border-radius: 8px;
   font-size: 14px;
   transition: border-color 0.3s, box-shadow 0.3s;
@@ -294,26 +301,26 @@ const goToLogin = () => {
 
 .form-input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: var(--md-primary);
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
 .form-input.error {
-  border-color: #ff4757;
+  border-color: var(--md-error);
 }
 
 .error-message {
-  color: #ff4757;
+  color: var(--md-error);
   font-size: 12px;
 }
 
 .success-message {
-  color: #2ed573;
+  color: var(--md-success);
   font-size: 12px;
 }
 
 .hint-message {
-  color: #667eea;
+  color: var(--md-primary);
   font-size: 12px;
 }
 
@@ -326,7 +333,7 @@ const goToLogin = () => {
 
 .strength-label {
   font-size: 12px;
-  color: #666;
+  color: var(--md-on-surface-variant);
 }
 
 .strength-bars {
@@ -363,11 +370,11 @@ const goToLogin = () => {
 
 .strength-text {
   font-size: 12px;
-  color: #666;
+  color: var(--md-on-surface-variant);
 }
 
 .register-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--md-primary);
   color: white;
   padding: 12px;
   border: none;
@@ -391,11 +398,11 @@ const goToLogin = () => {
   text-align: center;
   margin-top: 10px;
   font-size: 14px;
-  color: #666;
+  color: var(--md-on-surface-variant);
 }
 
 .login-link a {
-  color: #667eea;
+  color: var(--md-primary);
   text-decoration: none;
   margin-left: 5px;
 }

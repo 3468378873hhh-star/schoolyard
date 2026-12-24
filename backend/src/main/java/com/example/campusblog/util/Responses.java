@@ -1,5 +1,6 @@
 package com.example.campusblog.util;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.util.HashMap;
@@ -31,6 +32,14 @@ public final class Responses {
         body.put("success", false);
         body.put("message", message);
         return ResponseEntity.ok(body);
+    }
+
+    /** 带 HTTP 状态码的失败响应（参数错误 400 / 接口不存在 404 等） */
+    public static ResponseEntity<Map<String, Object>> fail(HttpStatus status, String message) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("success", false);
+        body.put("message", message);
+        return ResponseEntity.status(status).body(body);
     }
 
     /** 从请求体 Map 中安全取 Long（兼容数字与字符串） */

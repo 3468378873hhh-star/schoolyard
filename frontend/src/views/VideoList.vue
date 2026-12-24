@@ -44,7 +44,15 @@
 
     <section>
       <h2 class="section-heading">{{ activeCategoryName }}视频</h2>
-      <div v-if="loading" class="empty-tip">加载中...</div>
+      <div v-if="loading" class="skeleton-grid" aria-label="视频加载中">
+        <div v-for="n in 6" :key="n" class="skeleton-video">
+          <div class="skeleton-cover"></div>
+          <div class="skeleton-lines">
+            <div class="skeleton-line title"></div>
+            <div class="skeleton-line short"></div>
+          </div>
+        </div>
+      </div>
       <div v-else-if="!videos.length" class="empty-state">
         <div class="empty-state-icon">🎬</div>
         <div class="empty-state-title">暂无视频</div>
@@ -204,8 +212,10 @@ const goPublish = () => {
   gap: 14px;
   overflow-x: auto;
   padding: 4px 2px 14px;
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
 }
+.shorts-row::-webkit-scrollbar { display: none; }
 .short-card {
   flex: none;
   width: 168px;

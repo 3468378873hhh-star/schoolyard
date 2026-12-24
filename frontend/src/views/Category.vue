@@ -20,7 +20,16 @@
       </router-link>
     </div>
 
-    <div v-if="loading" class="empty-tip">加载中...</div>
+    <div v-if="loading" class="skeleton-list" aria-label="文章加载中">
+      <div v-for="n in 3" :key="n" class="skeleton-card">
+        <div class="skeleton-cover"></div>
+        <div class="skeleton-lines">
+          <div class="skeleton-line title"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line short"></div>
+        </div>
+      </div>
+    </div>
     <div v-else-if="articles.length === 0" class="empty-state">
       <div class="empty-state-icon">📭</div>
       <div class="empty-state-title">该分类暂无文章</div>
@@ -118,7 +127,7 @@ const formatDate = (dateStr) => {
 .article-card {
   display: flex;
   gap: 20px;
-  background: white;
+  background: var(--md-surface-container-low);
   padding: 20px;
   border-radius: 10px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
@@ -142,7 +151,8 @@ const formatDate = (dateStr) => {
   width: 180px;
   height: 130px;
   object-fit: cover;
-  border-radius: 8px;
+  object-position: left center;
+  border-radius: var(--md-radius-md);
 }
 
 .article-info {

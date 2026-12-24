@@ -74,6 +74,8 @@ export const getHotSearches = () => request.get('/search/hot')
 
 // ---------- 智能（本地算法） ----------
 export const getArticleSummary = (id: Id) => request.get(`/smart/article/${id}/summary`)
+export const getRelatedArticles = (id: Id, limit = 4) =>
+  request.get(`/smart/article/${id}/related`, { params: { limit } })
 
 export const getArticleSentiment = (id: Id) => request.get(`/smart/article/${id}/sentiment`)
 

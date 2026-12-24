@@ -9,6 +9,7 @@ import com.example.campusblog.entity.User;
 import com.example.campusblog.mapper.NotificationMapper;
 import com.example.campusblog.mapper.UserMapper;
 import com.example.campusblog.util.Responses;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -42,7 +43,7 @@ public class NotificationController {
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
         if (userId == null) {
-            return Responses.fail("缺少 userId");
+            return Responses.fail(HttpStatus.BAD_REQUEST, "缺少参数 userId");
         }
         LambdaQueryWrapper<Notification> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Notification::getUserId, userId);
@@ -69,7 +70,7 @@ public class NotificationController {
     @GetMapping("/unread-count")
     public ResponseEntity<Map<String, Object>> unreadCount(@RequestParam(required = false) Long userId) {
         if (userId == null) {
-            return Responses.ok(Map.of("count", 0));
+            return Responses.fail(HttpStatus.BAD_REQUEST, "缺少参数 userId");
         }
         Long count = notificationMapper.selectCount(new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getUserId, userId)
@@ -82,7 +83,7 @@ public class NotificationController {
     public ResponseEntity<Map<String, Object>> read(@RequestBody Map<String, Object> body) {
         Long userId = Responses.longValue(body, "userId");
         if (userId == null) {
-            return Responses.fail("缺少 userId");
+            return Responses.fail(HttpStatus.BAD_REQUEST, "缺少参数 userId");
         }
         LambdaUpdateWrapper<Notification> wrapper = new LambdaUpdateWrapper<>();
         wrapper.eq(Notification::getUserId, userId)
