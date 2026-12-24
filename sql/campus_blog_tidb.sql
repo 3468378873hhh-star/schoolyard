@@ -100,9 +100,9 @@ INSERT IGNORE INTO categories (name, description, sort_order) VALUES
 ('求职招聘', '求职信息和招聘资讯', 5);
 
 INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status) VALUES
-('我的大学生活', '<p>大学生活是人生中最美好的时光之一...</p><p>在这里，我结识了很多好朋友，学到了很多知识...</p>', '记录我丰富多彩的大学生活', 1, 2, 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=beautiful%20campus%20life%20sunset%20university&image_size=landscape_16_9', 156, 23, 8, 1),
-('Vue3学习笔记', '<p>Vue3带来了很多新特性，比如Composition API...</p><p>响应式系统也有很大改进...</p>', '分享Vue3的学习心得和体会', 3, 3, 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Vue.js%20programming%20code%20modern%20tech&image_size=landscape_16_9', 234, 45, 12, 1),
-('Java后端开发入门', '<p>Spring Boot是目前最流行的Java后端框架...</p><p>本文介绍如何快速搭建一个Spring Boot项目...</p>', 'Java后端开发的入门指南', 3, 2, 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Java%20programming%20backend%20development&image_size=landscape_16_9', 189, 34, 15, 1);
+('我的大学生活', '<p>大学生活是人生中最美好的时光之一...</p><p>在这里，我结识了很多好朋友，学到了很多知识...</p>', '记录我丰富多彩的大学生活', 1, 2, '/covers/campus.svg', 156, 23, 8, 1),
+('Vue3学习笔记', '<p>Vue3带来了很多新特性，比如Composition API...</p><p>响应式系统也有很大改进...</p>', '分享Vue3的学习心得和体会', 3, 3, '/covers/vue.svg', 234, 45, 12, 1),
+('Java后端开发入门', '<p>Spring Boot是目前最流行的Java后端框架...</p><p>本文介绍如何快速搭建一个Spring Boot项目...</p>', 'Java后端开发的入门指南', 3, 2, '/covers/java.svg', 189, 34, 15, 1);
 
 INSERT INTO comments (article_id, user_id, content, parent_id, status) VALUES
 (1, 2, '写得真好！', 0, 1),

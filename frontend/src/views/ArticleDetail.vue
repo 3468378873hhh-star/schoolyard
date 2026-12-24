@@ -38,8 +38,11 @@
           <span>💬 {{ formatCount(article.commentCount ?? comments.length) }}</span>
         </div>
 
-        <div v-if="article.coverImage" class="article-cover">
-          <img :src="article.coverImage" :alt="article.title" loading="eager" decoding="async" />
+        <div v-if="article.coverImage && !coverFailed" class="article-cover">
+          <img :src="article.coverImage" :alt="article.title" loading="eager" decoding="async" @error="coverFailed = true" />
+        </div>
+        <div v-else class="article-cover cover-fallback" :style="gradientStyle(article.coverGradient, article.id)">
+          <span class="cover-fallback-letter">{{ (article.title || '文').charAt(0) }}</span>
         </div>
 
         <!-- 智能摘要 -->
@@ -145,7 +148,7 @@ import {
   unfollowUser,
   getFollowStatus
 } from '../api/social'
-import { getCurrentUser, formatCount, formatDate, buildCommentTree, copyToClipboard } from '../utils'
+import { getCurrentUser, formatCount, formatDate, buildCommentTree, copyToClipboard, gradientStyle } from '../utils'
 
 const route = useRoute()
 const router = useRouter()
@@ -165,6 +168,7 @@ const favoriteCount = ref(0)
 const summaryData = ref(null)
 const sentimentData = ref(null)
 const commentSubmitting = ref(false)
+const coverFailed = ref(false)
 
 const categoryName = computed(() =>
   categories.value.find((c) => c.id === article.value?.categoryId)?.name || ''
@@ -483,6 +487,18 @@ const goKeywordSearch = (word) => {
   max-height: 420px;
   object-fit: cover;
   border-radius: var(--md-radius-lg);
+}
+.cover-fallback {
+  height: 220px;
+  border-radius: var(--md-radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cover-fallback-letter {
+  font-size: 72px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.85);
 }
 .smart-card {
   background: var(--md-primary-container);

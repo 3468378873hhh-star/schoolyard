@@ -1,6 +1,6 @@
 <template>
   <article class="article-card" @click="goDetail">
-    <img v-if="article.coverImage" :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="coverFailed = true" v-show="!coverFailed" />
+    <img v-if="article.coverImage && !coverFailed" :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="coverFailed = true" />
     <div v-else class="article-cover cover-gradient" :style="gradientStyle(article.coverGradient, article.id)">
       <span class="cover-letter">{{ (article.title || '文').charAt(0) }}</span>
     </div>
@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import UserAvatar from './UserAvatar.vue'
 import { gradientStyle, formatCount, formatTime, highlightKeyword } from '../utils'
@@ -36,6 +36,7 @@ const props = defineProps({
 
 const router = useRouter()
 const coverFailed = ref(false)
+watch(() => props.article.coverImage, () => { coverFailed.value = false })
 const summary = computed(() => props.article.summary || props.article.description || '')
 const titleHtml = computed(() => highlightKeyword(props.article.title || '', props.keyword))
 const summaryHtml = computed(() => highlightKeyword(summary.value, props.keyword))

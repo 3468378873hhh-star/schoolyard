@@ -85,7 +85,7 @@
             <input type="file" id="cover-upload" class="upload-input" accept="image/*" @change="uploadCover" />
             <label for="cover-upload" class="upload-label">点击上传封面图片</label>
             <div v-if="form.coverImage" class="image-preview">
-              <img :src="'http://localhost:8080' + form.coverImage" alt="封面预览" class="preview-img" loading="lazy" decoding="async" />
+              <img :src="form.coverImage" alt="封面预览" class="preview-img" loading="lazy" decoding="async" />
               <button type="button" @click="form.coverImage = ''" class="remove-img-btn">移除</button>
             </div>
           </div>
@@ -253,7 +253,7 @@ const uploadContentImage = async (event) => {
   try {
     const res = await uploadImage(file)
     if (res.success) {
-      const imageUrl = 'http://localhost:8080' + res.data
+      const imageUrl = res.data
       form.value.content += `<img src="${imageUrl}" style="max-width: 100%;" loading="lazy" decoding="async" />`
     } else {
       alert(res.message)

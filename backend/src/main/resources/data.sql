@@ -14,16 +14,25 @@ INSERT IGNORE INTO categories (name, description, sort_order) VALUES
 
 -- articles 按 title 判重，避免每次重启重复插入
 INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
-SELECT '我的大学生活', '<p>大学生活是人生中最美好的时光之一...</p><p>在这里，我结识了很多好朋友，学到了很多知识...</p>', '记录我丰富多彩的大学生活', 1, 2, 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=beautiful%20campus%20life%20sunset%20university&image_size=landscape_16_9', 156, 23, 8, 1
+SELECT '我的大学生活', '<p>大学生活是人生中最美好的时光之一...</p><p>在这里，我结识了很多好朋友，学到了很多知识...</p>', '记录我丰富多彩的大学生活', 1, 2, '/covers/campus.svg', 156, 23, 8, 1
 WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '我的大学生活');
 
 INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
-SELECT 'Vue3学习笔记', '<p>Vue3带来了很多新特性，比如Composition API...</p><p>响应式系统也有很大改进...</p>', '分享Vue3的学习心得和体会', 3, 3, 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Vue.js%20programming%20code%20modern%20tech&image_size=landscape_16_9', 234, 45, 12, 1
+SELECT 'Vue3学习笔记', '<p>Vue3带来了很多新特性，比如Composition API...</p><p>响应式系统也有很大改进...</p>', '分享Vue3的学习心得和体会', 3, 3, '/covers/vue.svg', 234, 45, 12, 1
 WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = 'Vue3学习笔记');
 
 INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status)
-SELECT 'Java后端开发入门', '<p>Spring Boot是目前最流行的Java后端框架...</p><p>本文介绍如何快速搭建一个Spring Boot项目...</p>', 'Java后端开发的入门指南', 3, 2, 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Java%20programming%20backend%20development&image_size=landscape_16_9', 189, 34, 15, 1
+SELECT 'Java后端开发入门', '<p>Spring Boot是目前最流行的Java后端框架...</p><p>本文介绍如何快速搭建一个Spring Boot项目...</p>', 'Java后端开发的入门指南', 3, 2, '/covers/java.svg', 189, 34, 15, 1
 WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = 'Java后端开发入门');
+
+-- v2.2.3 封面本地化迁移：旧 AI 生图接口已失效，已入库种子文章改指本站自托管封面；
+-- 按旧 URL 前缀+标题匹配、幂等，重复启动无副作用（用户自填外链不受影响）
+UPDATE articles SET cover_image = '/covers/campus.svg' WHERE title = '我的大学生活' AND cover_image LIKE '%/text_to_image?%';
+UPDATE articles SET cover_image = '/covers/vue.svg' WHERE title = 'Vue3学习笔记' AND cover_image LIKE '%/text_to_image?%';
+UPDATE articles SET cover_image = '/covers/java.svg' WHERE title = 'Java后端开发入门' AND cover_image LIKE '%/text_to_image?%';
+-- 其余仍指向失效生图接口的文章（非种子）清空封面，前端走渐变+首字兜底
+UPDATE articles SET cover_image = NULL WHERE cover_image LIKE '%/text_to_image?%';
+UPDATE users SET avatar = NULL WHERE avatar LIKE '%/text_to_image?%';
 
 -- comments 按 (article_id, content) 判重
 INSERT INTO comments (article_id, user_id, content, parent_id, status)

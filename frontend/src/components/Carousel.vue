@@ -9,6 +9,7 @@
           :class="{ active: index === currentIndex }"
         >
           <img
+            v-if="!failedImages[index]"
             :src="slide.image"
             :alt="slide.title || `轮播图 ${index + 1}`"
             :loading="index === 0 ? 'eager' : 'lazy'"
@@ -49,17 +50,17 @@ const props = defineProps({
     type: Array,
     default: () => [
       {
-        image: 'https://picsum.photos/1200/450?random=1',
+        image: '/covers/banner-campus.svg',
         title: '美丽校园',
         description: '记录校园生活的美好瞬间'
       },
       {
-        image: 'https://picsum.photos/1200/450?random=2',
+        image: '/covers/banner-study.svg',
         title: '学习时光',
         description: '分享学习心得与成长历程'
       },
       {
-        image: 'https://picsum.photos/1200/450?random=3',
+        image: '/covers/banner-tech.svg',
         title: '技术分享',
         description: '探索技术的无限可能'
       }
@@ -88,6 +89,7 @@ const props = defineProps({
 })
 
 const currentIndex = ref(0)
+const failedImages = ref({})
 let timer = null
 
 const nextSlide = () => {
@@ -103,7 +105,8 @@ const goToSlide = (index) => {
 }
 
 const handleImageError = (index) => {
-  console.error(`图片 ${index} 加载失败`)
+  // 图片失败时隐藏 img，露出轨道的渐变背景+文字 overlay，不留空白/破图
+  failedImages.value = { ...failedImages.value, [index]: true }
 }
 
 onMounted(() => {

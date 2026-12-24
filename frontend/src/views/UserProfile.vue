@@ -3,22 +3,7 @@
     <div class="profile-header">
       <div class="avatar-section">
         <div class="avatar-wrapper">
-          <img 
-            v-if="user.avatar" 
-            :src="'http://localhost:8080' + user.avatar" 
-            :alt="user.nickname" 
-            class="avatar"
-            loading="lazy"
-            decoding="async"
-          />
-          <img 
-            v-else 
-            src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=default%20user%20avatar%20portrait&image_size=square" 
-            :alt="user.nickname" 
-            class="avatar"
-            loading="lazy"
-            decoding="async"
-          />
+          <UserAvatar :avatar="user.avatar" :name="user.nickname || user.username" :size="150" class="avatar" />
           <input 
             v-if="isOwnProfile" 
             type="file" 
@@ -143,13 +128,7 @@
           class="follow-item"
           @click="goToProfile(follow.followId)"
         >
-          <img 
-            :src="getAvatar(follow.followId)" 
-            :alt="getUserNickname(follow.followId)" 
-            class="follow-avatar"
-            loading="lazy"
-            decoding="async"
-          />
+          <UserAvatar :avatar="getAvatar(follow.followId)" :name="getUserNickname(follow.followId)" :size="48" />
           <div class="follow-info">
             <span class="follow-name">{{ getUserNickname(follow.followId) }}</span>
             <span class="follow-username">@{{ getUsername(follow.followId) }}</span>
@@ -169,13 +148,7 @@
           class="follow-item"
           @click="goToProfile(follower.userId)"
         >
-          <img 
-            :src="getAvatar(follower.userId)" 
-            :alt="getUserNickname(follower.userId)" 
-            class="follow-avatar"
-            loading="lazy"
-            decoding="async"
-          />
+          <UserAvatar :avatar="getAvatar(follower.userId)" :name="getUserNickname(follower.userId)" :size="48" />
           <div class="follow-info">
             <span class="follow-name">{{ getUserNickname(follower.userId) }}</span>
             <span class="follow-username">@{{ getUsername(follower.userId) }}</span>
@@ -194,6 +167,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getUserById, uploadAvatar, updateUser, followUser, unfollowUser, isFollowing, getFollowStats, getFollowings, getFollowers } from '../api/user'
 import { getArticles } from '../api/article'
+import UserAvatar from '../components/UserAvatar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -370,9 +344,8 @@ const formatDate = (dateStr) => {
 
 const getAvatar = (id) => {
   const foundUser = otherUsers.value.find(u => u.id === id)
-  return foundUser?.avatar 
-    ? `http://localhost:8080${foundUser.avatar}`
-    : 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=default%20user%20avatar%20portrait&image_size=square'
+  // 相对路径同源加载；无头像返回空，UserAvatar 显示首字母兜底
+  return foundUser?.avatar || ''
 }
 
 const getUserNickname = (id) => {

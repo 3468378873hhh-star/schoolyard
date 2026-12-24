@@ -4,7 +4,10 @@
     
     <div class="articles-list">
       <div v-for="article in articles" :key="article.id" class="article-card" @click="goToArticle(article.id)">
-        <img :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" />
+        <img v-if="article.coverImage && !failedCovers[article.id]" :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="failedCovers = { ...failedCovers, [article.id]: true }" />
+        <div v-else class="article-cover cover-gradient" :style="gradientStyle(article.coverGradient, article.id)">
+          <span class="cover-letter">{{ (article.title || '文').charAt(0) }}</span>
+        </div>
         <div class="article-info">
           <h3 class="article-title">{{ article.title }}</h3>
           <p class="article-summary">{{ article.summary }}</p>
@@ -28,11 +31,13 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getArticles } from '../api/article'
 import { getCategoryById } from '../api/category'
+import { gradientStyle } from '../utils'
 
 const route = useRoute()
 const router = useRouter()
 const articles = ref([])
 const categoryName = ref('')
+const failedCovers = ref({})
 
 onMounted(() => {
   const categoryId = parseInt(route.params.id)
@@ -148,5 +153,15 @@ const formatDate = (dateStr) => {
   text-align: center;
   padding: 50px;
   color: #999;
+}
+.cover-gradient {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cover-letter {
+  font-size: 44px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
 }
 </style>
