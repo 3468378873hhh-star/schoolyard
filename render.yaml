@@ -1,0 +1,40 @@
+# Render Blueprint：校园博客免费云部署（后端 + 前端静态站）
+# 数据库使用 TiDB Cloud Starter（免费、MySQL 兼容），连接信息通过环境变量注入，
+# 部署时在 Render 控制台填写 DB_URL / DB_USERNAME / DB_PASSWORD 三个值。
+# 详细步骤见《校园博客-免费云部署手册》。
+services:
+  # ---------- 后端：Spring Boot（Docker，免费档 512MB，闲置15分钟休眠） ----------
+  - type: web
+    name: campus-blog-api
+    runtime: docker
+    region: singapore
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/category
+    envVars:
+      # 形如 jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/campus_blog?useUnicode=true&characterEncoding=utf8&useSSL=true&serverTimezone=Asia/Shanghai
+      - key: DB_URL
+        sync: false
+      # TiDB 用户名带实例前缀，形如 xxxxxxxx.root
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+
+  # ---------- 前端：Vue 构建产物静态托管（免费，不休眠） ----------
+  - type: web
+    name: campus-blog
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    routes:
+      # /api 请求反代到后端服务（注意：若后端服务名被占用导致网址变化，需改这里）
+      - type: rewrite
+        source: /api/*
+        destination: https://campus-blog-api.onrender.com/api/*
+      # SPA 路由兜底
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -1,2 +1,248 @@
-# schoolyard
+# 校园博客系统 v1.2.0
 
+## 项目简介
+
+校园博客系统是一个功能完善的校园内容分享平台，采用前后端分离架构，使用 Vue 3 + Spring Boot 开发。
+
+## 技术栈
+
+### 前端
+- **框架**: Vue 3
+- **构建工具**: Vite 5
+- **UI组件库**: Element Plus
+- **HTTP客户端**: Axios
+- **路由**: Vue Router 4
+
+### 后端
+- **框架**: Spring Boot 3.2.0
+- **Java版本**: JDK 21
+- **ORM框架**: MyBatis-Plus 3.5.5
+- **数据库**: MySQL 8.1.0
+- **安全框架**: Spring Security + BCrypt
+
+## 项目结构
+
+```
+campus-blog-v1.2.0/
+├── backend/                 # 后端Spring Boot项目
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── java/       # Java源代码
+│   │   │   │   └── com/example/campusblog/
+│   │   │   │       ├── config/       # 配置类
+│   │   │   │       ├── controller/   # 控制器
+│   │   │   │       ├── dto/          # 数据传输对象
+│   │   │   │       ├── entity/       # 实体类
+│   │   │   │       ├── mapper/       # MyBatis Mapper接口
+│   │   │   │       └── service/      # 服务层
+│   │   │       └── resources/    # 配置文件
+│   │   │           ├── mapper/    # MyBatis XML映射文件
+│   │   │           └── application.yml   # 应用配置（环境变量注入）
+│   ├── Dockerfile            # 后端镜像构建
+│   └── pom.xml               # Maven依赖配置
+│
+├── frontend/                 # 前端Vue项目
+│   ├── src/
+│   │   ├── api/             # API接口封装
+│   │   ├── components/       # 公共组件
+│   │   ├── router/          # 路由配置
+│   │   ├── views/           # 页面组件
+│   │   ├── App.vue          # 根组件
+│   │   └── main.js          # 入口文件
+│   ├── package.json         # NPM依赖配置
+│   ├── vite.config.js       # Vite配置
+│   ├── Dockerfile           # 前端镜像构建（nginx）
+│   ├── nginx.conf           # nginx 反代 /api 到后端
+│   └── index.html           # HTML入口
+│
+├── sql/                     # 数据库脚本
+│   └── campus_blog.sql      # 数据库初始化脚本
+│
+├── docker-compose.yml       # 一键启动（MySQL+后端+前端）
+├── start.bat                # Windows 一键启动脚本
+├── CHANGELOG.md             # 版本变更记录
+└── README.md                # 项目说明文档
+```
+
+## 功能特性
+
+### 用户模块
+- ✅ 用户注册与登录（BCrypt密码加密）
+- ✅ 用户信息管理
+- ✅ 头像上传
+- ✅ 关注/粉丝功能
+
+### 文章模块
+- ✅ 文章发布与编辑
+- ✅ 文章搜索
+- ✅ 分类筛选
+- ✅ 点赞功能（接口持久化，v1.2.0）
+- ✅ 文章列表数据库分页 + 首页分页加载（v1.2.0）
+- ✅ 热门文章侧栏（按浏览量/点赞排序，v1.2.0）
+- ✅ 文章作者信息关联展示（v1.2.0）
+- ✅ 浏览量原子自增（v1.2.0）
+
+### 阅读体验（v1.2.0）
+- ✅ 暗色模式切换（localStorage 持久化）
+- ✅ 文章详情阅读进度条
+- ✅ 回到顶部按钮
+
+### 分类与标签
+- ✅ 文章分类管理
+- ✅ 标签系统
+- ✅ 文章标签关联
+
+### 评论系统
+- ✅ 文章评论
+- ✅ 评论列表展示
+
+### 首页轮播图
+- ✅ 首页轮播图展示
+- ✅ 仅在首页显示，不影响其他页面
+
+### 管理后台
+- ✅ 文章管理
+- ✅ 分类管理
+- ✅ 评论管理
+- ✅ 用户管理
+
+## 快速开始
+
+### 方式一：Docker 一键启动（推荐）
+
+环境要求：已安装 Docker Desktop（或 Docker Engine + Compose）。
+
+```bash
+docker compose up --build -d
+```
+
+Windows 用户也可以直接双击根目录的 `start.bat`。
+
+启动后访问 http://localhost 即可（前端 nginx 将 `/api` 反代到后端 8080，MySQL 首次启动自动导入 `sql/campus_blog.sql`）。
+停止服务：`docker compose down`（加 `-v` 同时删除数据库数据卷，下次启动会重新导入种子数据）。
+
+数据库密码默认 `campus_blog_123`，可通过环境变量覆盖：
+
+```bash
+DB_PASSWORD=你的密码 docker compose up --build -d
+```
+
+### 方式二：本地开发启动
+
+#### 环境要求
+- JDK 21+
+- Node.js 18+
+- MySQL 8.0+
+- Maven 3.6+
+
+#### 1. 数据库配置
+
+创建数据库并导入数据：
+
+```bash
+mysql -u root -p
+CREATE DATABASE campus_blog DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE campus_blog;
+SOURCE sql/campus_blog.sql;
+```
+
+#### 2. 后端启动
+
+数据库连接通过环境变量注入（`application.yml` 中 `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`，默认本地 `localhost:3306/campus_blog`、用户 `root`、密码为空）：
+
+```bash
+cd backend
+# 按本机 MySQL 实际情况设置（Windows CMD 用 set，PowerShell 用 $env:DB_PASSWORD="..."）
+export DB_URL="jdbc:mysql://localhost:3306/campus_blog?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
+export DB_USERNAME=root
+export DB_PASSWORD=你的MySQL密码
+mvn clean install
+mvn spring-boot:run
+```
+
+后端服务启动在 http://localhost:8080
+
+#### 3. 前端启动
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+前端服务启动在 http://localhost:5173
+
+#### 4. 访问系统
+
+打开浏览器访问 http://localhost:5173
+
+## 测试账号
+
+| 用户名 | 密码 | 角色 |
+|--------|------|------|
+| admin | 123456 | 管理员 |
+| zhangwei | 123456 | 普通用户 |
+| lili | 123456 | 普通用户 |
+
+## API接口
+
+### 用户接口
+- `POST /api/user/login` - 用户登录
+- `POST /api/user/register` - 用户注册
+- `GET /api/user` - 获取用户列表
+- `GET /api/user/{id}` - 获取用户详情
+- `PUT /api/user/{id}` - 更新用户信息
+
+### 文章接口
+- `GET /api/article?page=1&size=5&categoryId=` - 分页获取文章列表（返回 data/total/page/size/pages，含作者信息）
+- `GET /api/article/hot?limit=5` - 热门文章（按浏览量、点赞数排序）
+- `GET /api/article/{id}` - 获取文章详情（浏览量自增）
+- `POST /api/article/{id}/like` - 文章点赞（返回最新点赞数）
+- `GET /api/article/search` - 搜索文章
+
+### 分类接口
+- `GET /api/category` - 获取分类列表
+
+### 标签接口
+- `GET /api/tag` - 获取标签列表
+
+### 评论接口
+- `GET /api/comment/article/{id}` - 获取文章评论
+
+## 配置文件
+
+### 后端配置 (backend/src/main/resources/application.yml)
+```yaml
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/campus_blog?...}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+```
+
+### 前端代理配置 (frontend/vite.config.js)
+```javascript
+server: {
+  proxy: {
+    '/api': {
+      target: 'http://localhost:8080',
+      changeOrigin: true
+    }
+  }
+}
+```
+
+## 项目版本
+
+- **版本号**: v1.2.0
+- **发布日期**: 2026-12-24
+- 变更记录见 [CHANGELOG.md](CHANGELOG.md)
+- **开发者**: 校园博客开发团队
+
+## 许可证
+
+本项目仅供学习交流使用。

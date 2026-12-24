@@ -1,0 +1,152 @@
+<template>
+  <div class="category-page">
+    <h1 class="category-title">{{ categoryName }}</h1>
+    
+    <div class="articles-list">
+      <div v-for="article in articles" :key="article.id" class="article-card" @click="goToArticle(article.id)">
+        <img :src="article.coverImage" :alt="article.title" class="article-cover" />
+        <div class="article-info">
+          <h3 class="article-title">{{ article.title }}</h3>
+          <p class="article-summary">{{ article.summary }}</p>
+          <div class="article-meta">
+            <span class="views">👁️ {{ article.viewCount }}</span>
+            <span class="comments">💬 {{ article.commentCount }}</span>
+            <span class="date">{{ formatDate(article.createdAt) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div v-if="articles.length === 0" class="empty-tip">
+      该分类暂无文章
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getArticles } from '../api/article'
+import { getCategoryById } from '../api/category'
+
+const route = useRoute()
+const router = useRouter()
+const articles = ref([])
+const categoryName = ref('')
+
+onMounted(() => {
+  const categoryId = parseInt(route.params.id)
+  loadArticles(categoryId)
+  loadCategoryName(categoryId)
+})
+
+const loadArticles = async (categoryId) => {
+  try {
+    const res = await getArticles({ categoryId, page: 1, size: 50 })
+    if (res.success) {
+      articles.value = res.data
+    }
+  } catch (err) {
+    console.error('加载文章失败:', err)
+  }
+}
+
+const loadCategoryName = async (categoryId) => {
+  try {
+    const res = await getCategoryById(categoryId)
+    if (res.success) {
+      categoryName.value = res.data.name
+    }
+  } catch (err) {
+    console.error('加载分类信息失败:', err)
+  }
+}
+
+const goToArticle = (id) => {
+  router.push(`/article/${id}`)
+}
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  return date.toLocaleDateString('zh-CN')
+}
+</script>
+
+<style scoped>
+.category-page {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.category-title {
+  font-size: 28px;
+  margin-bottom: 30px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #667eea;
+}
+
+.articles-list {
+  display: grid;
+  gap: 20px;
+}
+
+.article-card {
+  display: flex;
+  gap: 20px;
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  cursor: pointer;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.article-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+}
+
+.article-cover {
+  width: 180px;
+  height: 130px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.article-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.article-title {
+  font-size: 18px;
+  color: #333;
+  margin-bottom: 10px;
+}
+
+.article-summary {
+  color: #666;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.article-meta {
+  display: flex;
+  gap: 15px;
+  color: #999;
+  font-size: 13px;
+}
+
+.empty-tip {
+  text-align: center;
+  padding: 50px;
+  color: #999;
+}
+</style>

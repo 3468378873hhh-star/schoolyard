@@ -1,0 +1,87 @@
+<template>
+  <div class="admin-users">
+    <div class="header">
+      <h2>用户管理</h2>
+    </div>
+    
+    <el-table :data="users" border style="width: 100%; margin-top: 20px;">
+      <el-table-column prop="id" label="ID" width="80" />
+      <el-table-column prop="username" label="用户名" />
+      <el-table-column prop="nickname" label="昵称" />
+      <el-table-column prop="email" label="邮箱" />
+      <el-table-column prop="role" label="角色" width="100">
+        <template #default="scope">
+          <span :class="scope.row.role === 1 ? 'role-admin' : 'role-user'">
+            {{ scope.row.role === 1 ? '管理员' : '普通用户' }}
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="status" label="状态" width="100">
+        <template #default="scope">
+          <span :class="scope.row.status === 1 ? 'status-active' : 'status-disabled'">
+            {{ scope.row.status === 1 ? '启用' : '禁用' }}
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="createdAt" label="创建时间" width="180" />
+    </el-table>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import { getUserById } from '../../api/user'
+
+const users = ref([])
+
+onMounted(() => {
+  loadUsers()
+})
+
+const loadUsers = async () => {
+  try {
+    const res1 = await getUserById(1)
+    const res2 = await getUserById(2)
+    const loadedUsers = []
+    if (res1.success) loadedUsers.push(res1.data)
+    if (res2.success) loadedUsers.push(res2.data)
+    users.value = loadedUsers
+  } catch (err) {
+    console.error('加载用户失败:', err)
+  }
+}
+</script>
+
+<style scoped>
+.admin-users {
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.role-admin {
+  color: #667eea;
+  font-weight: bold;
+}
+
+.role-user {
+  color: #48bb78;
+  font-weight: bold;
+}
+
+.status-active {
+  color: #48bb78;
+  font-weight: bold;
+}
+
+.status-disabled {
+  color: #e53e3e;
+  font-weight: bold;
+}
+</style>
