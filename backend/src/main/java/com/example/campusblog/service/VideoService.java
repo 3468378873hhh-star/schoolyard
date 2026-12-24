@@ -54,8 +54,8 @@ public class VideoService {
             throw new IllegalArgumentException("视频链接不能为空");
         }
         String u = url.trim();
-        if (u.length() > 1000) {
-            throw new IllegalArgumentException("视频链接过长（上限 1000 字符）");
+        if (u.length() > 700) {
+            throw new IllegalArgumentException("视频链接过长（上限 700 字符）");
         }
         if (!u.startsWith("http://") && !u.startsWith("https://")) {
             throw new IllegalArgumentException("视频链接必须是 http(s) 开头的完整链接");

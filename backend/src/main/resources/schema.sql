@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS videos (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '视频ID',
     title VARCHAR(200) NOT NULL COMMENT '视频标题',
     description VARCHAR(1000) COMMENT '视频简介',
-    url VARCHAR(1000) NOT NULL UNIQUE COMMENT '视频原始链接',
+    url VARCHAR(700) NOT NULL UNIQUE COMMENT '视频原始链接',
     embed_url VARCHAR(1000) COMMENT '嵌入播放地址',
     source_type VARCHAR(20) COMMENT '来源类型(bilibili/youtube/mp4)',
     cover_gradient VARCHAR(200) COMMENT '封面渐变(CSS渐变字符串)',
