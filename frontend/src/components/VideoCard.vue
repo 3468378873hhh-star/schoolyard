@@ -1,6 +1,7 @@
 <template>
   <article class="video-card" :class="{ short }" @click="goDetail">
     <div class="video-cover" :style="gradientStyle(video.coverGradient, video.id)">
+      <img v-if="!coverFailed" :src="sceneCover" alt="" class="cover-img" loading="lazy" decoding="async" @error="coverFailed = true" />
       <span class="play-icon">▶</span>
       <span v-if="isShort" class="short-badge">Shorts</span>
       <span v-if="durationText" class="duration-badge">{{ durationText }}</span>
@@ -21,7 +22,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import UserAvatar from './UserAvatar.vue'
 import { gradientStyle, formatCount, formatTime, formatDuration, highlightKeyword } from '../utils'
@@ -33,6 +34,9 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const coverFailed = ref(false)
+const SCENE_COVERS = ['entertainment', 'music', 'sunset', 'campus', 'sports', 'life', 'coffee', 'library']
+const sceneCover = computed(() => `/covers/${SCENE_COVERS[Math.abs(Number(props.video.id) || 0) % SCENE_COVERS.length]}.svg`)
 const isShort = computed(() => props.short || props.video.isShort === 1 || props.video.isShort === true)
 const durationText = computed(() => formatDuration(props.video.duration))
 const titleHtml = computed(() => highlightKeyword(props.video.title || '', props.keyword))
@@ -57,6 +61,7 @@ const goChannel = () => {
 }
 .video-cover {
   position: relative;
+  overflow: hidden;
   aspect-ratio: 16 / 9;
   display: flex;
   align-items: center;
@@ -65,7 +70,16 @@ const goChannel = () => {
 .video-card.short .video-cover {
   aspect-ratio: 9 / 16;
 }
+.cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .play-icon {
+  position: relative;
+  z-index: 1;
   width: 52px;
   height: 52px;
   border-radius: 50%;
@@ -78,12 +92,22 @@ const goChannel = () => {
   padding-left: 3px;
   transition: transform 0.2s, background 0.2s;
 }
-.video-card:hover .play-icon {
+.video-card:hover .cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.play-icon {
+  position: relative;
+  z-index: 1;
   transform: scale(1.12);
   background: var(--md-primary);
 }
 .short-badge {
   position: absolute;
+  z-index: 1;
   top: 10px;
   left: 10px;
   background: #e62117;
@@ -95,6 +119,7 @@ const goChannel = () => {
 }
 .duration-badge {
   position: absolute;
+  z-index: 1;
   right: 10px;
   bottom: 10px;
   background: rgba(0, 0, 0, 0.72);
