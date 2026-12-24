@@ -6,14 +6,26 @@
       <div class="detail-main">
         <!-- 播放器 -->
         <div class="player-wrap" :class="{ short: isShort }">
-          <video
-            v-if="video.sourceType === 'mp4'"
-            class="player"
-            :src="video.url"
-            controls
-            playsinline
-            preload="metadata"
-          ></video>
+          <!-- mp4/webm 直链走后端流代理（源站国内常无法直连），B站/YouTube 嵌入不变 -->
+          <template v-if="isDirectVideo">
+            <video
+              v-if="!playError"
+              :key="playerKey"
+              class="player"
+              :src="streamUrl"
+              controls
+              playsinline
+              preload="metadata"
+              @error="onPlayError"
+            ></video>
+            <div v-else class="player player-fallback play-error" :style="gradientStyle(video.coverGradient, video.id)">
+              <p class="play-error-text">视频加载失败，可能是源站暂时不可用</p>
+              <div class="play-error-actions">
+                <button class="fallback-link" @click="retryPlay">重新加载</button>
+                <a v-if="video.url" :href="video.url" target="_blank" rel="noopener" class="fallback-link">打开原链接</a>
+              </div>
+            </div>
+          </template>
           <iframe
             v-else-if="video.embedUrl"
             class="player"
@@ -158,15 +170,21 @@ const shareCount = ref(0)
 const followLoading = ref(false)
 const newComment = ref('')
 const commentSubmitting = ref(false)
+const playError = ref(false)
+const playerKey = ref(0)
 
 const isShort = computed(() => video.value && (video.value.isShort === 1 || video.value.isShort === true))
 const isOwnVideo = computed(() => currentUser.value && video.value && currentUser.value.id === video.value.authorId)
 const durationText = computed(() => formatDuration(video.value?.duration))
+// mp4/webm 直链（parseUrl 统一记为 mp4）经后端代理播放，解决源站国内无法直连
+const isDirectVideo = computed(() => ['mp4', 'webm'].includes(video.value?.sourceType))
+const streamUrl = computed(() => (video.value ? `/api/video/stream/${video.value.id}` : ''))
 const commentTree = computed(() => buildCommentTree(comments.value))
 
 const loadVideo = async (id) => {
   loading.value = true
   video.value = null
+  playError.value = false
   try {
     const res = await getVideoById(id, currentUser.value?.id)
     if (res.success && res.data) {
@@ -203,6 +221,15 @@ const loadComments = async (id) => {
   } catch (err) {
     console.error('加载评论失败:', err)
   }
+}
+
+const onPlayError = () => {
+  playError.value = true
+}
+
+const retryPlay = () => {
+  playError.value = false
+  playerKey.value += 1
 }
 
 onMounted(() => loadVideo(route.params.id))
@@ -353,6 +380,29 @@ const goTagSearch = (tag) => {
   justify-content: center;
   color: #fff;
   font-size: 16px;
+}
+.play-error {
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.play-error-text {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.play-error-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+button.fallback-link {
+  border: none;
+  cursor: pointer;
+  font-size: 15px;
 }
 .fallback-link {
   color: #fff;

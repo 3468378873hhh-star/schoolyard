@@ -1,4 +1,4 @@
-# 校园博客系统 v2.2.1
+# 校园博客系统 v2.2.2
 
 ## 项目简介
 
@@ -23,7 +23,7 @@
 ## 项目结构
 
 ```
-campus-blog-v2.2.1/
+campus-blog-v2.2.2/
 ├── backend/                 # 后端Spring Boot项目
 │   ├── src/
 │   │   ├── main/
@@ -234,6 +234,7 @@ npm run dev
 
 ### v2.2.1 新增接口
 - `GET /api/video/list`、`GET /api/video/{id}`、`POST /api/video`、`POST /api/video/{id}/like|favorite|share`、`GET /api/video/{id}/related`、`GET/POST /api/video/{id}/comments`、`GET /api/video/author/{authorId}` - 视频板块
+- `GET /api/video/stream/{id}`：mp4/webm 直链视频流代理（后端转发源站，支持 Range 拖动；仅代理已入库视频）
 - `GET /api/feed?userId=` - 社交动态流；`GET /api/notification?userId=`、`/unread-count`、`POST /api/notification/read` - 消息通知
 - `POST /api/article/{id}/favorite`、`GET /api/article/{id}/state`、`GET /api/user/{id}/favorites|favorite-videos`、`GET /api/channel/{userId}` - 收藏与频道
 - `GET /api/search`、`/api/search/suggest`、`/api/search/hot` - 搜索中心
@@ -268,7 +269,7 @@ server: {
 
 ## 项目版本
 
-- **版本号**: v2.2.1
+- **版本号**: v2.2.2
 - **发布日期**: 2026-12-24
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)
 - **开发者**: 校园博客开发团队

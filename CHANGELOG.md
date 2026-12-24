@@ -1,5 +1,11 @@
 # 变更记录
 
+## v2.2.2（2026-12-24）
+
+- 修复视频加载不出来：种子视频原 Google 示例桶已不再公开（403）且国内无法直连。新增后端视频流代理 `GET /api/video/stream/{id}`（仅代理已入库 mp4/webm、SSRF 公网校验、手动重定向逐跳校验、转发 Range/206 支持拖动、流式转发不占内存），前端播放器改走同域代理，失败时显示提示+重新加载/打开原链接兜底；限流新增 stream 分组 600 次/分钟/IP。
+- 种子视频换源：4 部 Blender 开放电影改经 archive.org 分发，4 条短视频换 W3C/MDN CC0 等开放素材；data.sql 幂等 UPDATE 迁移已入库旧种子。
+- 版本号统一更新为 2.2.2。
+
 ## v2.2.1（2026-12-24）
 
 - 分享链接预览：index.html 增加 Open Graph / Twitter Card 元信息、description、theme-color 与 SVG favicon，新增 1200×630 分享封面图 og-cover.png，解决分享到他人处显示占位图的问题。

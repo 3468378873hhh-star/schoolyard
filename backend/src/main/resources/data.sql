@@ -62,48 +62,59 @@ INSERT IGNORE INTO article_tags (article_id, tag_id) VALUES
 INSERT IGNORE INTO follows (user_id, follow_id) VALUES
 (2, 1), (3, 1), (3, 2);
 
--- ================= v2.0.0 示例视频 =================
--- 均为开放许可示例视频（Blender 基金会开放电影 / Google Chromecast 示例，CC 许可），
+-- v2.2.2 种子源迁移：Google 示例桶已不再公开（403），已入库的旧种子改指新源；
+-- 按旧 url 精确匹配、幂等，重复启动无副作用（新库无旧行则为 no-op）
+UPDATE videos SET url = 'https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4', embed_url = 'https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4' WHERE url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+UPDATE videos SET url = 'https://archive.org/download/ElephantsDream/ed_hd_512kb.mp4', embed_url = 'https://archive.org/download/ElephantsDream/ed_hd_512kb.mp4' WHERE url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4';
+UPDATE videos SET url = 'https://archive.org/download/Sintel/sintel-2048-stereo_512kb.mp4', embed_url = 'https://archive.org/download/Sintel/sintel-2048-stereo_512kb.mp4' WHERE url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4';
+UPDATE videos SET url = 'https://archive.org/download/tears_of_steel_720p/tears_of_steel_720p.mp4', embed_url = 'https://archive.org/download/tears_of_steel_720p/tears_of_steel_720p.mp4' WHERE url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4';
+UPDATE videos SET url = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', embed_url = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', title = '短视频：花开时刻 Flower', description = 'MDN CC0 示例视频：花朵绽放特写，治愈系短片。', duration = '' WHERE url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
+UPDATE videos SET url = 'https://media.w3.org/2010/05/bunny/trailer.mp4', embed_url = 'https://media.w3.org/2010/05/bunny/trailer.mp4', title = '短视频：大兔子邦尼预告片', description = 'W3C 示例视频：Blender 开放电影《大兔子邦尼》预告片。', duration = '' WHERE url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4';
+UPDATE videos SET url = 'https://media.w3.org/2010/05/sintel/trailer.mp4', embed_url = 'https://media.w3.org/2010/05/sintel/trailer.mp4', title = '短视频：辛特尔预告片', description = 'W3C 示例视频：Blender 开放电影《辛特尔》预告片。', duration = '' WHERE url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4';
+UPDATE videos SET url = 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', embed_url = 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', title = '短视频：水母 Jellyfish', description = '开放测试视频：水母游动的 10 秒高清片段。', duration = '00:10' WHERE url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4';
+
+-- ================= v2.0.0 示例视频（v2.2.2 换源） =================
+-- 均为开放许可示例视频（Blender 开放电影经 archive.org 分发 / W3C / MDN CC0 示例），
 -- url 唯一键 + INSERT IGNORE 保证幂等
 INSERT IGNORE INTO videos (title, description, url, embed_url, source_type, cover_gradient, category_id, author_id, duration, is_short, view_count, like_count, favorite_count, comment_count, share_count, status) VALUES
-('大兔子邦尼 Big Buck Bunny', 'Blender 基金会开放电影（CC-BY 许可）：一只大兔子在森林里与三只小动物斗智斗勇的搞笑动画短片。', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', 'mp4', 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 4, 2, '09:56', 0, 328, 56, 12, 0, 3, 1),
-('大象之梦 Elephants Dream', 'Blender 基金会第一部开放电影（CC-BY 许可）：超现实主义的机器世界之旅，适合影视动画课程赏析。', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', 'mp4', 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', 4, 3, '10:53', 0, 214, 38, 9, 0, 2, 1),
-('辛特尔 Sintel', 'Blender 基金会开放电影（CC-BY 许可）：少女辛特尔寻找小龙的奇幻冒险故事，画面精美。', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4', 'mp4', 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)', 4, 2, '14:48', 0, 456, 89, 21, 0, 5, 1),
-('钢铁之泪 Tears of Steel', 'Blender 基金会开放电影（CC-BY 许可）：真人实拍与 CG 特效结合的科幻短片，阿姆斯特丹机器人入侵。', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4', 'mp4', 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)', 3, 1, '12:14', 0, 287, 47, 11, 0, 4, 1),
-('短视频：火焰时刻 For Bigger Blazes', 'Google Chromecast 官方示例短视频（开放许可示例素材），15 秒快剪。', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', 'mp4', 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)', 4, 3, '00:15', 1, 512, 102, 18, 0, 7, 1),
-('短视频：逃脱计划 For Bigger Escapes', 'Google Chromecast 官方示例短视频（开放许可示例素材），15 秒快剪。', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4', 'mp4', 'linear-gradient(135deg, #30cfd0 0%, #330867 100%)', 4, 2, '00:15', 1, 398, 76, 14, 0, 6, 1),
-('短视频：欢乐一分钟 For Bigger Fun', 'Google Chromecast 官方示例短视频（开放许可示例素材），一分钟欢乐合集。', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4', 'mp4', 'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)', 1, 3, '01:00', 1, 623, 134, 25, 0, 9, 1),
-('短视频：兜风去 For Bigger Joyrides', 'Google Chromecast 官方示例短视频（开放许可示例素材），15 秒兜风快剪。', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4', 'mp4', 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)', 1, 1, '00:15', 1, 341, 65, 10, 0, 4, 1);
+('大兔子邦尼 Big Buck Bunny', 'Blender 基金会开放电影（CC-BY 许可）：一只大兔子在森林里与三只小动物斗智斗勇的搞笑动画短片。', 'https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4', 'https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4', 'mp4', 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 4, 2, '09:56', 0, 328, 56, 12, 0, 3, 1),
+('大象之梦 Elephants Dream', 'Blender 基金会第一部开放电影（CC-BY 许可）：超现实主义的机器世界之旅，适合影视动画课程赏析。', 'https://archive.org/download/ElephantsDream/ed_hd_512kb.mp4', 'https://archive.org/download/ElephantsDream/ed_hd_512kb.mp4', 'mp4', 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', 4, 3, '10:53', 0, 214, 38, 9, 0, 2, 1),
+('辛特尔 Sintel', 'Blender 基金会开放电影（CC-BY 许可）：少女辛特尔寻找小龙的奇幻冒险故事，画面精美。', 'https://archive.org/download/Sintel/sintel-2048-stereo_512kb.mp4', 'https://archive.org/download/Sintel/sintel-2048-stereo_512kb.mp4', 'mp4', 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)', 4, 2, '14:48', 0, 456, 89, 21, 0, 5, 1),
+('钢铁之泪 Tears of Steel', 'Blender 基金会开放电影（CC-BY 许可）：真人实拍与 CG 特效结合的科幻短片，阿姆斯特丹机器人入侵。', 'https://archive.org/download/tears_of_steel_720p/tears_of_steel_720p.mp4', 'https://archive.org/download/tears_of_steel_720p/tears_of_steel_720p.mp4', 'mp4', 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)', 3, 1, '12:14', 0, 287, 47, 11, 0, 4, 1),
+('短视频：花开时刻 Flower', 'MDN CC0 示例视频：花朵绽放特写，治愈系短片。', 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', 'mp4', 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)', 4, 3, '', 1, 512, 102, 18, 0, 7, 1),
+('短视频：大兔子邦尼预告片', 'W3C 示例视频：Blender 开放电影《大兔子邦尼》预告片。', 'https://media.w3.org/2010/05/bunny/trailer.mp4', 'https://media.w3.org/2010/05/bunny/trailer.mp4', 'mp4', 'linear-gradient(135deg, #30cfd0 0%, #330867 100%)', 4, 2, '', 1, 398, 76, 14, 0, 6, 1),
+('短视频：辛特尔预告片', 'W3C 示例视频：Blender 开放电影《辛特尔》预告片。', 'https://media.w3.org/2010/05/sintel/trailer.mp4', 'https://media.w3.org/2010/05/sintel/trailer.mp4', 'mp4', 'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)', 1, 3, '', 1, 623, 134, 25, 0, 9, 1),
+('短视频：水母 Jellyfish', '开放测试视频：水母游动的 10 秒高清片段。', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'mp4', 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)', 1, 1, '00:10', 1, 341, 65, 10, 0, 4, 1);
 
 -- video_tags 种子：按 url 查视频、按 name 查标签，不依赖自增 id；INSERT IGNORE 保证幂等
 INSERT IGNORE INTO video_tags (video_id, tag_id)
 SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('视频', '校园日常')
-WHERE v.url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+WHERE v.url = 'https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4';
 
 INSERT IGNORE INTO video_tags (video_id, tag_id)
 SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('视频', '科技')
-WHERE v.url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4';
+WHERE v.url = 'https://archive.org/download/ElephantsDream/ed_hd_512kb.mp4';
 
 INSERT IGNORE INTO video_tags (video_id, tag_id)
 SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('视频', '音乐')
-WHERE v.url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4';
+WHERE v.url = 'https://archive.org/download/Sintel/sintel-2048-stereo_512kb.mp4';
 
 INSERT IGNORE INTO video_tags (video_id, tag_id)
 SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('视频', '科技', '学习')
-WHERE v.url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4';
+WHERE v.url = 'https://archive.org/download/tears_of_steel_720p/tears_of_steel_720p.mp4';
 
 INSERT IGNORE INTO video_tags (video_id, tag_id)
 SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '运动')
-WHERE v.url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
+WHERE v.url = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
 
 INSERT IGNORE INTO video_tags (video_id, tag_id)
 SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '校园日常')
-WHERE v.url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4';
+WHERE v.url = 'https://media.w3.org/2010/05/bunny/trailer.mp4';
 
 INSERT IGNORE INTO video_tags (video_id, tag_id)
 SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '美食', '校园日常')
-WHERE v.url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4';
+WHERE v.url = 'https://media.w3.org/2010/05/sintel/trailer.mp4';
 
 INSERT IGNORE INTO video_tags (video_id, tag_id)
 SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '运动', '音乐')
-WHERE v.url = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4';
+WHERE v.url = 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4';

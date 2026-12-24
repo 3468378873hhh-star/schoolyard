@@ -23,7 +23,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * <ul>
  *   <li>login：POST /api/user/login、/api/user/reset-password/** —— 默认 10 次/分钟/IP（防爆破）；</li>
  *   <li>write：其余 POST/PUT/DELETE/PATCH —— 默认 30 次/分钟/IP；</li>
- *   <li>read：GET/HEAD 等读接口 —— 默认 300 次/分钟/IP。</li>
+ *   <li>read：GET/HEAD 等读接口 —— 默认 300 次/分钟/IP；</li>
+ *   <li>stream：GET/HEAD /api/video/stream/** 视频流代理 —— 默认 600 次/分钟/IP
+ *       （播放器拖动进度会发多次 Range 请求，单独分组避免挤占普通读额度）。</li>
  * </ul>
  * 桶容量 = 每分钟额度（允许等量突发），匀速补充（额度/60 每秒）。
  * 超限返回 HTTP 429 + JSON {@code {success:false,message:"请求过于频繁，请稍后再试"}}
@@ -57,6 +59,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final int loginPerMinute;
     private final int writePerMinute;
     private final int readPerMinute;
+    private final int streamPerMinute;
 
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
     private final AtomicLong requestCounter = new AtomicLong();
@@ -65,11 +68,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
             @Value("${app.rate-limit.enabled:true}") boolean enabled,
             @Value("${app.rate-limit.login-per-minute:10}") int loginPerMinute,
             @Value("${app.rate-limit.write-per-minute:30}") int writePerMinute,
-            @Value("${app.rate-limit.read-per-minute:300}") int readPerMinute) {
+            @Value("${app.rate-limit.read-per-minute:300}") int readPerMinute,
+            @Value("${app.rate-limit.stream-per-minute:600}") int streamPerMinute) {
         this.enabled = enabled;
         this.loginPerMinute = Math.max(1, loginPerMinute);
         this.writePerMinute = Math.max(1, writePerMinute);
         this.readPerMinute = Math.max(1, readPerMinute);
+        this.streamPerMinute = Math.max(1, streamPerMinute);
     }
 
     /** 令牌桶：tokens 当前令牌数，lastRefillMillis 上次补充/访问时间 */
@@ -94,6 +99,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         int limitPerMinute = switch (group) {
             case "login" -> loginPerMinute;
             case "write" -> writePerMinute;
+            case "stream" -> streamPerMinute;
             default -> readPerMinute;
         };
         long retryAfterSeconds = tryAcquire(clientIp(request) + "|" + group, limitPerMinute);
@@ -123,6 +129,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if ("POST".equalsIgnoreCase(method)
                 && ("/api/user/login".equals(path) || path.startsWith("/api/user/reset-password"))) {
             return "login";
+        }
+        if (("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method))
+                && path.startsWith("/api/video/stream/")) {
+            return "stream";
         }
         if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)
                 || "DELETE".equalsIgnoreCase(method) || "PATCH".equalsIgnoreCase(method)) {

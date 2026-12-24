@@ -16,13 +16,17 @@ import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.NotificationService;
 import com.example.campusblog.service.SocialService;
 import com.example.campusblog.service.VideoService;
+import com.example.campusblog.service.VideoStreamService;
 import com.example.campusblog.util.LocalCache;
 import com.example.campusblog.util.Responses;
 import com.fasterxml.jackson.core.type.TypeReference;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -46,6 +50,7 @@ public class VideoController {
     private final UserMapper userMapper;
     private final FollowMapper followMapper;
     private final VideoService videoService;
+    private final VideoStreamService videoStreamService;
     private final SocialService socialService;
     private final NotificationService notificationService;
     private final BehaviorService behaviorService;
@@ -54,7 +59,8 @@ public class VideoController {
 
     public VideoController(VideoMapper videoMapper, VideoCommentMapper videoCommentMapper,
                            TagMapper tagMapper, UserMapper userMapper, FollowMapper followMapper,
-                           VideoService videoService, SocialService socialService,
+                           VideoService videoService, VideoStreamService videoStreamService,
+                           SocialService socialService,
                            NotificationService notificationService, BehaviorService behaviorService,
                            JdbcTemplate jdbcTemplate, LocalCache localCache) {
         this.videoMapper = videoMapper;
@@ -63,6 +69,7 @@ public class VideoController {
         this.userMapper = userMapper;
         this.followMapper = followMapper;
         this.videoService = videoService;
+        this.videoStreamService = videoStreamService;
         this.socialService = socialService;
         this.notificationService = notificationService;
         this.behaviorService = behaviorService;
@@ -163,6 +170,35 @@ public class VideoController {
             video.setSubscribed(followMapper.isFollowing(userId, video.getAuthorId()) > 0);
         }
         return Responses.ok(video);
+    }
+
+
+    /**
+     * 视频流代理（v2.2.2）：mp4/webm 直链源站国内常无法直连，由后端拉取并同域转发。
+     * 仅按 id 代理数据库中已存视频的 URL（防 SSRF，详见 VideoStreamService），
+     * 转发 Range 支持拖动进度。B站/YouTube 嵌入视频不走此接口。
+     */
+    @RequestMapping(value = "/stream/{id}", method = {RequestMethod.GET, RequestMethod.HEAD})
+    public void stream(@PathVariable Long id, HttpServletRequest request,
+                       HttpServletResponse response) throws IOException {
+        Video video = videoMapper.selectById(id);
+        if (video == null || (video.getStatus() != null && video.getStatus() != 1)) {
+            sendStreamError(response, 404, "视频不存在");
+            return;
+        }
+        if (!videoStreamService.isProxyable(video)) {
+            sendStreamError(response, 400, "该视频为嵌入播放，无需代理");
+            return;
+        }
+        videoStreamService.proxy(video, request.getHeader("Range"), request.getHeader("If-Range"),
+                "HEAD".equalsIgnoreCase(request.getMethod()), response);
+    }
+
+    private void sendStreamError(HttpServletResponse response, int status, String message)
+            throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"success\":false,\"message\":\"" + message + "\"}");
     }
 
     @PostMapping
