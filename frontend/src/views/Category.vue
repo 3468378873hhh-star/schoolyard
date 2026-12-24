@@ -4,7 +4,7 @@
     
     <div class="articles-list">
       <div v-for="article in articles" :key="article.id" class="article-card" @click="goToArticle(article.id)">
-        <img :src="article.coverImage" :alt="article.title" class="article-cover" />
+        <img :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" />
         <div class="article-info">
           <h3 class="article-title">{{ article.title }}</h3>
           <p class="article-summary">{{ article.summary }}</p>

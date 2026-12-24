@@ -6,7 +6,9 @@ import com.example.campusblog.service.ArticleService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.NotificationService;
 import com.example.campusblog.service.SocialService;
+import com.example.campusblog.util.LocalCache;
 import com.example.campusblog.util.Responses;
+import com.fasterxml.jackson.core.type.TypeReference;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,13 +24,16 @@ public class ArticleController {
     private final SocialService socialService;
     private final NotificationService notificationService;
     private final BehaviorService behaviorService;
+    private final LocalCache localCache;
 
     public ArticleController(ArticleService articleService, SocialService socialService,
-                             NotificationService notificationService, BehaviorService behaviorService) {
+                             NotificationService notificationService, BehaviorService behaviorService,
+                             LocalCache localCache) {
         this.articleService = articleService;
         this.socialService = socialService;
         this.notificationService = notificationService;
         this.behaviorService = behaviorService;
+        this.localCache = localCache;
     }
 
     @GetMapping
@@ -51,9 +56,14 @@ public class ArticleController {
     @GetMapping("/hot")
     public ResponseEntity<Map<String, Object>> hot(
             @RequestParam(defaultValue = "5") int limit) {
+        // 本地缓存 60s（v2.2.0）：无 userId 个性化状态，可安全共享
+        int clamped = Math.max(1, Math.min(limit, 20));
+        List<Article> hot = localCache.getOrLoad(LocalCache.NS_ARTICLE_HOT, "limit=" + clamped, 60,
+                new TypeReference<List<Article>>() {
+                }, () -> articleService.hotArticles(clamped));
         Map<String, Object> result = new HashMap<>();
         result.put("success", true);
-        result.put("data", articleService.hotArticles(limit));
+        result.put("data", hot);
         return ResponseEntity.ok(result);
     }
 
@@ -68,6 +78,7 @@ public class ArticleController {
         if (userId == null) {
             Map<String, Object> result = new HashMap<>();
             int likeCount = articleService.like(id);
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
             if (likeCount >= 0) {
                 result.put("success", true);
                 result.put("data", Map.of("id", id, "liked", true, "likeCount", likeCount));
@@ -83,6 +94,7 @@ public class ArticleController {
         }
         boolean liked = socialService.toggle("article_likes", "article_id", userId, id);
         int likeCount = articleService.adjustLikeCount(id, liked ? 1 : -1);
+        localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
         if (liked) {
             notificationService.notify(article.getAuthorId(), userId, "like",
                     "有人点赞了你的文章", article.getTitle(), "article", id);
@@ -154,6 +166,9 @@ public class ArticleController {
         article.setCommentCount(0);
 
         boolean success = articleService.save(article);
+        if (success) {
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+        }
         result.put("success", success);
         result.put("message", success ? "创建成功" : "创建失败");
         if (success) {
@@ -174,6 +189,9 @@ public class ArticleController {
         article.setId(id);
 
         boolean success = articleService.updateById(article);
+        if (success) {
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+        }
         result.put("success", success);
         result.put("message", success ? "更新成功" : "更新失败");
         return ResponseEntity.ok(result);
@@ -184,6 +202,9 @@ public class ArticleController {
         Map<String, Object> result = new HashMap<>();
 
         boolean success = articleService.removeById(id);
+        if (success) {
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+        }
         result.put("success", success);
         result.put("message", success ? "删除成功" : "删除失败");
         return ResponseEntity.ok(result);

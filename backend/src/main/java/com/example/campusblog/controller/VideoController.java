@@ -16,7 +16,9 @@ import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.NotificationService;
 import com.example.campusblog.service.SocialService;
 import com.example.campusblog.service.VideoService;
+import com.example.campusblog.util.LocalCache;
 import com.example.campusblog.util.Responses;
+import com.fasterxml.jackson.core.type.TypeReference;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -48,12 +50,13 @@ public class VideoController {
     private final NotificationService notificationService;
     private final BehaviorService behaviorService;
     private final JdbcTemplate jdbcTemplate;
+    private final LocalCache localCache;
 
     public VideoController(VideoMapper videoMapper, VideoCommentMapper videoCommentMapper,
                            TagMapper tagMapper, UserMapper userMapper, FollowMapper followMapper,
                            VideoService videoService, SocialService socialService,
                            NotificationService notificationService, BehaviorService behaviorService,
-                           JdbcTemplate jdbcTemplate) {
+                           JdbcTemplate jdbcTemplate, LocalCache localCache) {
         this.videoMapper = videoMapper;
         this.videoCommentMapper = videoCommentMapper;
         this.tagMapper = tagMapper;
@@ -64,6 +67,12 @@ public class VideoController {
         this.notificationService = notificationService;
         this.behaviorService = behaviorService;
         this.jdbcTemplate = jdbcTemplate;
+        this.localCache = localCache;
+    }
+
+    /** 视频写操作后失效：热门列表 + 相关推荐（计数/排序都会变） */
+    private void invalidateVideoCaches() {
+        localCache.invalidate(LocalCache.NS_VIDEO_HOT, LocalCache.NS_VIDEO_RELATED);
     }
 
     @GetMapping("/list")
@@ -77,6 +86,25 @@ public class VideoController {
             @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "12") long size) {
+        // 本地缓存 60s（v2.2.0）：仅「热门第一页 + 无 userId 个性化 + 无关键词/标签/作者过滤」
+        // 的公共结果入缓存；带 userId 时含 liked/favorited，绝不缓存。
+        boolean cacheable = "hot".equals(sort) && page == 1 && userId == null
+                && authorId == null && size >= 1 && size <= 50
+                && (keyword == null || keyword.isBlank())
+                && (tag == null || tag.isBlank());
+        if (cacheable) {
+            String key = "cat=" + categoryId + "&short=" + Boolean.TRUE.equals(shortOnly) + "&size=" + size;
+            Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_VIDEO_HOT, key, 60,
+                    new TypeReference<Map<String, Object>>() {
+                    }, () -> doList(categoryId, tag, keyword, shortOnly, sort, authorId, userId, page, size));
+            return ResponseEntity.ok(cached);
+        }
+        return ResponseEntity.ok(
+                doList(categoryId, tag, keyword, shortOnly, sort, authorId, userId, page, size));
+    }
+
+    private Map<String, Object> doList(Long categoryId, String tag, String keyword, Boolean shortOnly,
+                                       String sort, Long authorId, Long userId, long page, long size) {
         LambdaQueryWrapper<Video> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Video::getStatus, 1)
                 .eq(categoryId != null, Video::getCategoryId, categoryId)
@@ -98,7 +126,7 @@ public class VideoController {
                 empty.put("page", page);
                 empty.put("size", size);
                 empty.put("pages", 0);
-                return ResponseEntity.ok(empty);
+                return empty;
             }
             wrapper.in(Video::getId, videoIds);
         }
@@ -116,7 +144,7 @@ public class VideoController {
         body.put("page", result.getCurrent());
         body.put("size", result.getSize());
         body.put("pages", result.getPages());
-        return ResponseEntity.ok(body);
+        return body;
     }
 
     @GetMapping("/{id}")
@@ -199,6 +227,8 @@ public class VideoController {
                         video.getId(), tag.getId());
             }
         }
+        invalidateVideoCaches();
+        localCache.invalidate(LocalCache.NS_TAG, LocalCache.NS_TAG_CLOUD);
         videoService.fillVideos(List.of(video), authorId);
         // 通知关注者：你关注的作者发布了新视频
         notificationService.notifyFollowers(authorId, "关注的作者发布了新视频",
@@ -220,6 +250,7 @@ public class VideoController {
             videoMapper.update(null, new LambdaUpdateWrapper<Video>()
                     .eq(Video::getId, id)
                     .setSql("like_count = COALESCE(like_count, 0) + 1"));
+            invalidateVideoCaches();
             Video fresh = videoMapper.selectById(id);
             return Responses.ok(Map.of("liked", true,
                     "likeCount", fresh.getLikeCount() == null ? 0 : fresh.getLikeCount()));
@@ -229,6 +260,7 @@ public class VideoController {
                 .eq(Video::getId, id)
                 .setSql(liked ? "like_count = COALESCE(like_count, 0) + 1"
                         : "like_count = GREATEST(COALESCE(like_count, 0) - 1, 0)"));
+        invalidateVideoCaches();
         Video fresh = videoMapper.selectById(id);
         if (liked) {
             notificationService.notify(video.getAuthorId(), userId, "like",
@@ -255,6 +287,7 @@ public class VideoController {
                 .eq(Video::getId, id)
                 .setSql(favorited ? "favorite_count = COALESCE(favorite_count, 0) + 1"
                         : "favorite_count = GREATEST(COALESCE(favorite_count, 0) - 1, 0)"));
+        invalidateVideoCaches();
         Video fresh = videoMapper.selectById(id);
         if (favorited) {
             notificationService.notify(video.getAuthorId(), userId, "favorite",
@@ -274,6 +307,7 @@ public class VideoController {
         if (updated == 0) {
             return Responses.fail("视频不存在");
         }
+        invalidateVideoCaches();
         Video fresh = videoMapper.selectById(id);
         behaviorService.record(Responses.longValue(body, "userId"), "share", "video", id);
         return Responses.ok(Map.of("shareCount",
@@ -283,11 +317,24 @@ public class VideoController {
     @GetMapping("/{id}/related")
     public ResponseEntity<Map<String, Object>> related(@PathVariable Long id,
                                                        @RequestParam(defaultValue = "6") int limit) {
-        Video video = videoMapper.selectById(id);
-        if (video == null) {
+        // 本地缓存 60s（v2.2.0）：相关推荐无 userId 个性化状态；视频不存在返回 null 不入缓存
+        int lim = Math.max(1, Math.min(limit, 20));
+        List<Video> related = localCache.getOrLoad(LocalCache.NS_VIDEO_RELATED,
+                "id=" + id + "&limit=" + lim, 60,
+                new TypeReference<List<Video>>() {
+                }, () -> loadRelated(id, lim));
+        if (related == null) {
             return Responses.fail("视频不存在");
         }
-        int lim = Math.max(1, Math.min(limit, 20));
+        return Responses.ok(related);
+    }
+
+    /** @return 相关视频列表；视频不存在时返回 null（LocalCache 不缓存 null） */
+    private List<Video> loadRelated(Long id, int lim) {
+        Video video = videoMapper.selectById(id);
+        if (video == null) {
+            return null;
+        }
         Set<Long> pickedIds = new LinkedHashSet<>();
         List<Video> related = new ArrayList<>();
         // 同分类优先
@@ -339,7 +386,7 @@ public class VideoController {
             related.addAll(videoMapper.selectList(hot));
         }
         videoService.fillVideos(related, null);
-        return Responses.ok(related);
+        return related;
     }
 
     @GetMapping("/{id}/comments")
@@ -378,6 +425,7 @@ public class VideoController {
         videoMapper.update(null, new LambdaUpdateWrapper<Video>()
                 .eq(Video::getId, id)
                 .setSql("comment_count = COALESCE(comment_count, 0) + 1"));
+        invalidateVideoCaches();
 
         // 通知：回复通知被回复者，顶级评论通知视频作者
         if (comment.getParentId() > 0) {
@@ -405,6 +453,7 @@ public class VideoController {
         videoMapper.update(null, new LambdaUpdateWrapper<Video>()
                 .eq(Video::getId, comment.getVideoId())
                 .setSql("comment_count = GREATEST(COALESCE(comment_count, 0) - 1, 0)"));
+        invalidateVideoCaches();
         return Responses.ok("删除成功", null);
     }
 

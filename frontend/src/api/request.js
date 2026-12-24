@@ -1,18 +1,4 @@
-import axios from 'axios'
-
-const request = axios.create({
-  baseURL: '/api',
-  timeout: 30000
-})
-
-request.interceptors.response.use(
-  response => {
-    return response.data
-  },
-  error => {
-    console.error('请求失败:', error)
-    return Promise.reject(error)
-  }
-)
-
+// v2.2.0: 实现已迁移到 request.ts，此文件仅作兼容转发
+export * from './request.ts'
+import request from './request.ts'
 export default request

@@ -7,6 +7,18 @@ spring:
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    # HikariCP 连接池调优（v2.2.0）：Render 免费档单实例 + Aiven 免费 MySQL 连接数有限，
+    # 池子宜小不宜大——5 个连接足够校园站并发，多了只会占 Aiven 连接配额与本机内存。
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 10000
+      # 空闲连接 5 分钟回收（保留 minimum-idle 的 1 个），避免长占 Aiven 连接
+      idle-timeout: 300000
+      # 连接最长存活 25 分钟：小于 Aiven/中间网络设备的空闲断连阈值，防拿到已被服务端关闭的死连接
+      max-lifetime: 1500000
+      # 借出前探活超时（毫秒），死连接快速剔除
+      validation-timeout: 3000
   sql:
     init:
       mode: always
@@ -24,3 +36,11 @@ mybatis-plus:
     db-config:
       id-type: auto
   mapper-locations: classpath:mapper/*.xml
+
+# 接口限流（v2.2.0，令牌桶，见 RateLimitFilter）：默认开启，可用环境变量关闭/调额度
+app:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    login-per-minute: ${RATE_LIMIT_LOGIN_PER_MINUTE:10}
+    write-per-minute: ${RATE_LIMIT_WRITE_PER_MINUTE:30}
+    read-per-minute: ${RATE_LIMIT_READ_PER_MINUTE:300}

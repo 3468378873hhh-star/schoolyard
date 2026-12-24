@@ -36,6 +36,8 @@
           :src="item.coverImage"
           :alt="item.title"
           class="feed-cover-img"
+          loading="lazy"
+          decoding="async"
         />
         <div v-else class="feed-cover" :style="gradientStyle(item.coverGradient, item.id)">
           <span class="cover-letter">{{ (item.title || '文').charAt(0) }}</span>

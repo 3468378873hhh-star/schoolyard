@@ -1,6 +1,6 @@
 <template>
   <article class="article-card" @click="goDetail">
-    <img v-if="article.coverImage" :src="article.coverImage" :alt="article.title" class="article-cover" @error="coverFailed = true" v-show="!coverFailed" />
+    <img v-if="article.coverImage" :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="coverFailed = true" v-show="!coverFailed" />
     <div v-else class="article-cover cover-gradient" :style="gradientStyle(article.coverGradient, article.id)">
       <span class="cover-letter">{{ (article.title || '文').charAt(0) }}</span>
     </div>

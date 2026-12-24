@@ -11,6 +11,8 @@
           <img
             :src="slide.image"
             :alt="slide.title || `轮播图 ${index + 1}`"
+            :loading="index === 0 ? 'eager' : 'lazy'"
+            decoding="async"
             @error="handleImageError(index)"
           />
           <div v-if="slide.title || slide.description" class="carousel-overlay">

@@ -8,6 +8,7 @@ import com.example.campusblog.service.ArticleService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.CommentService;
 import com.example.campusblog.service.NotificationService;
+import com.example.campusblog.util.LocalCache;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,15 +27,17 @@ public class CommentController {
     private final UserMapper userMapper;
     private final NotificationService notificationService;
     private final BehaviorService behaviorService;
+    private final LocalCache localCache;
 
     public CommentController(CommentService commentService, ArticleService articleService,
                              UserMapper userMapper, NotificationService notificationService,
-                             BehaviorService behaviorService) {
+                             BehaviorService behaviorService, LocalCache localCache) {
         this.commentService = commentService;
         this.articleService = articleService;
         this.userMapper = userMapper;
         this.notificationService = notificationService;
         this.behaviorService = behaviorService;
+        this.localCache = localCache;
     }
 
     @GetMapping("/article/{articleId}")
@@ -61,6 +64,8 @@ public class CommentController {
             result.put("data", comment);
             // 文章评论数 +1，并通知文章作者/被回复者（v2.0.0）
             articleService.incrementCommentCount(comment.getArticleId());
+            // comment_count 会出现在热门文章缓存里，失效之
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
             Article article = articleService.getById(comment.getArticleId());
             if (comment.getParentId() > 0) {
                 Comment parent = commentService.getById(comment.getParentId());
@@ -82,6 +87,9 @@ public class CommentController {
         Map<String, Object> result = new HashMap<>();
 
         boolean success = commentService.removeById(id);
+        if (success) {
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+        }
         result.put("success", success);
         result.put("message", success ? "删除成功" : "删除失败");
         return ResponseEntity.ok(result);

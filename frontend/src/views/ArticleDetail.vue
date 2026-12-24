@@ -39,7 +39,7 @@
         </div>
 
         <div v-if="article.coverImage" class="article-cover">
-          <img :src="article.coverImage" :alt="article.title" />
+          <img :src="article.coverImage" :alt="article.title" loading="eager" decoding="async" />
         </div>
 
         <!-- 智能摘要 -->

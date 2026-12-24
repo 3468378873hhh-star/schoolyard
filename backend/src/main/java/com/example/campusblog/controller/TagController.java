@@ -2,6 +2,8 @@ package com.example.campusblog.controller;
 
 import com.example.campusblog.entity.Tag;
 import com.example.campusblog.service.TagService;
+import com.example.campusblog.util.LocalCache;
+import com.fasterxml.jackson.core.type.TypeReference;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,15 +16,20 @@ import java.util.Map;
 public class TagController {
 
     private final TagService tagService;
+    private final LocalCache localCache;
 
-    public TagController(TagService tagService) {
+    public TagController(TagService tagService, LocalCache localCache) {
         this.tagService = tagService;
+        this.localCache = localCache;
     }
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> create(@RequestBody Tag tag) {
         Map<String, Object> result = new HashMap<>();
         Tag savedTag = tagService.save(tag);
+        if (savedTag != null) {
+            localCache.invalidate(LocalCache.NS_TAG, LocalCache.NS_TAG_CLOUD);
+        }
         if (savedTag != null) {
             result.put("success", true);
             result.put("data", savedTag);
@@ -36,7 +43,10 @@ public class TagController {
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAll() {
         Map<String, Object> result = new HashMap<>();
-        List<Tag> tags = tagService.getAll();
+        // 本地缓存 120s（v2.2.0）
+        List<Tag> tags = localCache.getOrLoad(LocalCache.NS_TAG, "all", 120,
+                new TypeReference<List<Tag>>() {
+                }, tagService::getAll);
         result.put("success", true);
         result.put("data", tags);
         return ResponseEntity.ok(result);
@@ -61,6 +71,8 @@ public class TagController {
         Map<String, Object> result = new HashMap<>();
         try {
             tagService.deleteById(id);
+            localCache.invalidate(LocalCache.NS_TAG, LocalCache.NS_TAG_CLOUD,
+                    LocalCache.NS_VIDEO_HOT, LocalCache.NS_VIDEO_RELATED);
             result.put("success", true);
             result.put("message", "删除成功");
         } catch (Exception e) {
@@ -75,6 +87,8 @@ public class TagController {
         Map<String, Object> result = new HashMap<>();
         try {
             tagService.bindTags(articleId, tagIds);
+            // 绑定关系影响标签云计数
+            localCache.invalidate(LocalCache.NS_TAG_CLOUD);
             result.put("success", true);
             result.put("message", "绑定成功");
         } catch (Exception e) {

@@ -64,7 +64,7 @@
       </div>
 
       <div v-if="form.coverImage" class="cover-preview">
-        <img :src="form.coverImage" alt="封面预览" @error="coverFailed = true" @load="coverFailed = false" />
+        <img :src="form.coverImage" alt="封面预览" loading="lazy" decoding="async" @error="coverFailed = true" @load="coverFailed = false" />
         <p v-if="coverFailed" class="cover-failed">封面图加载失败，请检查链接</p>
       </div>
 

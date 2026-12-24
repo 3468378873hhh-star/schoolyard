@@ -2,6 +2,8 @@ package com.example.campusblog.controller;
 
 import com.example.campusblog.entity.Category;
 import com.example.campusblog.service.CategoryService;
+import com.example.campusblog.util.LocalCache;
+import com.fasterxml.jackson.core.type.TypeReference;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,15 +16,26 @@ import java.util.Map;
 public class CategoryController {
 
     private final CategoryService categoryService;
+    private final LocalCache localCache;
 
-    public CategoryController(CategoryService categoryService) {
+    public CategoryController(CategoryService categoryService, LocalCache localCache) {
         this.categoryService = categoryService;
+        this.localCache = localCache;
+    }
+
+    /** 分类增删改后失效：分类列表 + 按分类筛选的文章/视频热点缓存 */
+    private void invalidateCaches() {
+        localCache.invalidate(LocalCache.NS_CATEGORY, LocalCache.NS_ARTICLE_HOT,
+                LocalCache.NS_VIDEO_HOT, LocalCache.NS_VIDEO_RELATED);
     }
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> list() {
         Map<String, Object> result = new HashMap<>();
-        List<Category> categories = categoryService.list();
+        // 本地缓存 120s（v2.2.0）：健康检查也打此接口，缓存后不打 DB
+        List<Category> categories = localCache.getOrLoad(LocalCache.NS_CATEGORY, "all", 120,
+                new TypeReference<List<Category>>() {
+                }, categoryService::list);
         result.put("success", true);
         result.put("data", categories);
         return ResponseEntity.ok(result);
@@ -48,6 +61,9 @@ public class CategoryController {
     public ResponseEntity<Map<String, Object>> create(@RequestBody Category category) {
         Map<String, Object> result = new HashMap<>();
         boolean success = categoryService.save(category);
+        if (success) {
+            invalidateCaches();
+        }
         result.put("success", success);
         result.put("message", success ? "创建成功" : "创建失败");
         return ResponseEntity.ok(result);
@@ -59,6 +75,9 @@ public class CategoryController {
         category.setId(id);
         
         boolean success = categoryService.updateById(category);
+        if (success) {
+            invalidateCaches();
+        }
         result.put("success", success);
         result.put("message", success ? "更新成功" : "更新失败");
         return ResponseEntity.ok(result);
@@ -69,6 +88,9 @@ public class CategoryController {
         Map<String, Object> result = new HashMap<>();
         
         boolean success = categoryService.removeById(id);
+        if (success) {
+            invalidateCaches();
+        }
         result.put("success", success);
         result.put("message", success ? "删除成功" : "删除失败");
         return ResponseEntity.ok(result);

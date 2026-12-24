@@ -206,3 +206,23 @@ CREATE TABLE IF NOT EXISTS search_logs (
     user_id BIGINT COMMENT '用户ID(可空)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='搜索日志表';
+
+-- ================= v2.2.0 性能索引（由 Java IndexInitializer 启动时幂等创建，此处仅清单注释） =================
+-- 不在此写 CREATE INDEX 的原因：MySQL 8 不支持 CREATE INDEX IF NOT EXISTS，而本文件每次启动重跑，
+-- 裸建索引第二次启动必报错；存储过程 + DELIMITER 又与 Spring ScriptUtils 分隔符处理不兼容。
+-- 故由 config/IndexInitializer 查 information_schema.statistics 判断后动态创建，失败只记日志。
+-- 索引清单：
+--   idx_articles_status_created        ON articles (status, created_at)
+--   idx_articles_author                ON articles (author_id)
+--   idx_articles_category_status       ON articles (category_id, status)
+--   idx_videos_status_created          ON videos (status, created_at)
+--   idx_videos_author                  ON videos (author_id)
+--   idx_videos_category_status         ON videos (category_id, status)
+--   idx_comments_article_parent        ON comments (article_id, parent_id)
+--   idx_video_comments_video_parent    ON video_comments (video_id, parent_id)
+--   idx_notifications_user_read_created ON notifications (user_id, is_read, created_at)
+--   idx_behavior_user_type_created     ON behavior_events (user_id, event_type, created_at)
+--   idx_search_logs_keyword_created    ON search_logs (keyword, created_at)
+--   idx_article_tags_tag               ON article_tags (tag_id)
+--   idx_video_tags_tag                 ON video_tags (tag_id)
+--   idx_follows_follow                 ON follows (follow_id)

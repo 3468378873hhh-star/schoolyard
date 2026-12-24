@@ -4,6 +4,8 @@ import com.example.campusblog.entity.Article;
 import com.example.campusblog.mapper.ArticleMapper;
 import com.example.campusblog.service.ArticleService;
 import com.example.campusblog.service.SmartService;
+import com.example.campusblog.util.LocalCache;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.example.campusblog.util.Responses;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,13 +30,16 @@ public class SmartController {
     private final ArticleService articleService;
     private final SmartService smartService;
     private final JdbcTemplate jdbcTemplate;
+    private final LocalCache localCache;
 
     public SmartController(ArticleMapper articleMapper, ArticleService articleService,
-                           SmartService smartService, JdbcTemplate jdbcTemplate) {
+                           SmartService smartService, JdbcTemplate jdbcTemplate,
+                           LocalCache localCache) {
         this.articleMapper = articleMapper;
         this.articleService = articleService;
         this.smartService = smartService;
         this.jdbcTemplate = jdbcTemplate;
+        this.localCache = localCache;
     }
 
     @GetMapping("/api/smart/article/{id}/summary")
@@ -71,9 +76,16 @@ public class SmartController {
         return ResponseEntity.ok(body);
     }
 
-    /** 标签云：文章 + 视频标签使用计数 */
+    /** 标签云：文章 + 视频标签使用计数（本地缓存 120s，v2.2.0） */
     @GetMapping("/api/tag/cloud")
     public ResponseEntity<Map<String, Object>> tagCloud() {
+        List<Map<String, Object>> data = localCache.getOrLoad(LocalCache.NS_TAG_CLOUD, "all", 120,
+                new TypeReference<List<Map<String, Object>>>() {
+                }, this::loadTagCloud);
+        return Responses.ok(data);
+    }
+
+    private List<Map<String, Object>> loadTagCloud() {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT t.id AS id, t.name AS name, t.color AS color, "
                         + "((SELECT COUNT(*) FROM article_tags at WHERE at.tag_id = t.id) "
@@ -88,6 +100,6 @@ public class SmartController {
             item.put("count", ((Number) row.get("count")).longValue());
             data.add(item);
         }
-        return Responses.ok(data);
+        return data;
     }
 }

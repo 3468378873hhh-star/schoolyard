@@ -8,12 +8,16 @@
             :src="'http://localhost:8080' + user.avatar" 
             :alt="user.nickname" 
             class="avatar"
+            loading="lazy"
+            decoding="async"
           />
           <img 
             v-else 
             src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=default%20user%20avatar%20portrait&image_size=square" 
             :alt="user.nickname" 
             class="avatar"
+            loading="lazy"
+            decoding="async"
           />
           <input 
             v-if="isOwnProfile" 
@@ -143,6 +147,8 @@
             :src="getAvatar(follow.followId)" 
             :alt="getUserNickname(follow.followId)" 
             class="follow-avatar"
+            loading="lazy"
+            decoding="async"
           />
           <div class="follow-info">
             <span class="follow-name">{{ getUserNickname(follow.followId) }}</span>
@@ -167,6 +173,8 @@
             :src="getAvatar(follower.userId)" 
             :alt="getUserNickname(follower.userId)" 
             class="follow-avatar"
+            loading="lazy"
+            decoding="async"
           />
           <div class="follow-info">
             <span class="follow-name">{{ getUserNickname(follower.userId) }}</span>

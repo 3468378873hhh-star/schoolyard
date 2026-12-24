@@ -1,13 +1,2 @@
-import request from './request'
-
-export const getCommentsByArticleId = (articleId) => {
-  return request.get(`/comment/article/${articleId}`)
-}
-
-export const createComment = (data) => {
-  return request.post('/comment', data)
-}
-
-export const deleteComment = (id) => {
-  return request.delete(`/comment/${id}`)
-}
+// v2.2.0: 实现已迁移到 comment.ts，此文件仅作兼容转发
+export * from './comment.ts'

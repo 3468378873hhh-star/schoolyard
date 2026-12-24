@@ -1,6 +1,6 @@
 <template>
   <span class="user-avatar" :style="{ width: size + 'px', height: size + 'px', fontSize: Math.max(12, size * 0.42) + 'px', background: nameColor(name) }">
-    <img v-if="src && !failed" :src="src" :alt="name || '用户头像'" @error="failed = true" />
+    <img v-if="src && !failed" :src="src" :alt="name || '用户头像'" loading="lazy" decoding="async" @error="failed = true" />
     <span v-else class="avatar-initial">{{ initial }}</span>
   </span>
 </template>

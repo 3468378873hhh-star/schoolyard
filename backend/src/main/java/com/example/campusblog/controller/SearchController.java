@@ -8,7 +8,9 @@ import com.example.campusblog.mapper.VideoMapper;
 import com.example.campusblog.service.ArticleService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.VideoService;
+import com.example.campusblog.util.LocalCache;
 import com.example.campusblog.util.Pinyin;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.example.campusblog.util.Responses;
 import com.example.campusblog.util.TextTokens;
 import org.springframework.http.ResponseEntity;
@@ -53,16 +55,19 @@ public class SearchController {
     private final VideoService videoService;
     private final BehaviorService behaviorService;
     private final JdbcTemplate jdbcTemplate;
+    private final LocalCache localCache;
 
     public SearchController(ArticleMapper articleMapper, VideoMapper videoMapper,
                             ArticleService articleService, VideoService videoService,
-                            BehaviorService behaviorService, JdbcTemplate jdbcTemplate) {
+                            BehaviorService behaviorService, JdbcTemplate jdbcTemplate,
+                            LocalCache localCache) {
         this.articleMapper = articleMapper;
         this.videoMapper = videoMapper;
         this.articleService = articleService;
         this.videoService = videoService;
         this.behaviorService = behaviorService;
         this.jdbcTemplate = jdbcTemplate;
+        this.localCache = localCache;
     }
 
     /** 一篇待打分文档：加权词频 + 文档长度（加权词数）+ 拼音匹配文本 */
@@ -235,9 +240,19 @@ public class SearchController {
         return Responses.ok(suggestions.stream().limit(8).collect(Collectors.toList()));
     }
 
-    /** 热门搜索：近 30 天 search_logs 聚合，无数据时给默认词 */
+    /**
+     * 热门搜索：近 30 天 search_logs 聚合，无数据时给默认词。
+     * 本地缓存 60s（v2.2.0）：搜索写入不主动失效，靠 TTL 自然刷新，避免缓存被写穿。
+     */
     @GetMapping("/hot")
     public ResponseEntity<Map<String, Object>> hot() {
+        List<Map<String, Object>> data = localCache.getOrLoad(LocalCache.NS_SEARCH_HOT, "all", 60,
+                new TypeReference<List<Map<String, Object>>>() {
+                }, this::loadHotKeywords);
+        return Responses.ok(data);
+    }
+
+    private List<Map<String, Object>> loadHotKeywords() {
         java.sql.Timestamp since = java.sql.Timestamp.valueOf(
                 java.time.LocalDateTime.now().minusDays(30));
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -261,7 +276,7 @@ public class SearchController {
                 data.add(item);
             }
         }
-        return Responses.ok(data);
+        return data;
     }
 
     // ---- BM25 ----

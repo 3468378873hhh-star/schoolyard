@@ -1,5 +1,16 @@
 # 变更记录
 
+## v2.2.0（2026-12-24）
+
+工程与性能优化，不整栈重写、不引入新外部服务。
+
+- 后端本地 TTL 缓存：ConcurrentHashMap 自实现（命名空间隔离、条目上限、JSON 序列化副本防污染），覆盖文章热门/分类/标签/标签云/搜索热门/视频热门与相关推荐（60–120s），写操作整命名空间失效，个性化结果不入缓存。
+- 接口限流：令牌桶按 IP+路径分组（登录 10/分钟、写 30/分钟、读 300/分钟），超限 429 + Retry-After，健康检查豁免，环境变量可调。
+- 数据库索引：14 个常用查询索引，启动时查 information_schema 幂等创建（MySQL 8 无 CREATE INDEX IF NOT EXISTS），失败不阻断启动。
+- 连接池/JVM：Hikari maximum-pool-size=5 等适配 Aiven 免费档；Dockerfile JVM 加 SerialGC、MaxMetaspaceSize=128m（512MB 免费档）。
+- 前端：Vite manualChunks 拆 vendor-vue/element-plus/axios，主包 JS 1.15MB→19KB、CSS 381KB→11.5KB，vendor 可长期缓存；全站图片 loading=lazy；api 层与 utils 迁移 TypeScript（strict，vue-tsc 校验通过），旧 .js 改为转发 shim 兼容仓库历史文件。
+- 版本号统一更新为 2.2.0。
+
 ## v2.1.0（2026-12-24）
 
 底层算法优化，全部本地算法、不接大模型、无新依赖，接口路径与返回结构兼容（新增 score/reason 等字段）。
