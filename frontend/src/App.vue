@@ -2,7 +2,7 @@
   <div class="app-container">
     <Header />
     <main class="main-content">
-      <router-view />
+      <router-view :key="viewKey" />
     </main>
     <Footer />
     <!-- 移动端底部导航 -->
@@ -40,6 +40,14 @@ import Footer from './components/Footer.vue'
 import { getCurrentUser } from './utils'
 
 const route = useRoute()
+
+// 带参数页面（分类/文章/视频/频道/个人页）参数变化时强制重挂载，
+// 避免同组件复用导致点了新分类/新文章页面不更新、刷新才好。
+// 无参数页面只按路由名，避免搜索 query 变化等场景无谓重挂载丢状态。
+const PARAM_ROUTES = ['Category', 'ArticleDetail', 'VideoDetail', 'Channel', 'UserProfile']
+const viewKey = computed(() =>
+  PARAM_ROUTES.includes(route.name) ? `${route.name}:${route.params.id}` : String(route.name || route.path)
+)
 
 // 暗色模式：localStorage 持久化，html.dark 配合 Element Plus 暗色变量
 const darkMode = ref(localStorage.getItem('campus-blog-theme') === 'dark')

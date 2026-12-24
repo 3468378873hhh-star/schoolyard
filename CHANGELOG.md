@@ -1,5 +1,10 @@
 # 变更记录
 
+## v2.4.1（2026-12-24）
+
+- 修复分类点击仍需刷新：根因为顶栏分类常驻、分类间切换时 Category 组件被 Vue 复用且只在 onMounted 读 route.params.id 加载，参数变化不重新请求。Category 新增 watch 路由参数重新加载（重置列表/标题/封面失败状态，序号防快速切换旧请求覆盖）；App.vue router-view 对带参数页面（分类/文章/视频/频道/个人页）按路由名+id 加 key 强制重挂载，无参数页面按路由名避免搜索等场景丢状态。ArticleDetail/VideoDetail/Channel/UserProfile/SearchCenter 原有 watch 保留，双重保障且不重复请求。
+- 版本号统一更新为 2.4.1。
+
 ## v2.4.0（2026-12-24）
 
 - 修复移动端点击需刷新才能进入：根因为全路由懒加载+频繁部署时移动端缓存旧 index.html，首次点击引用已删除的旧 hash chunk，动态导入 404 静默失败。新增 chunk 加载失败自愈（router.onError + vite:preloadError 捕获，sessionStorage 按目标路径防死循环，自动硬刷新到目标页）；index.html 加 no-cache meta；render.yaml 静态站加 headers（HTML no-cache、/assets/* immutable 长缓存、/covers/* 周缓存）。

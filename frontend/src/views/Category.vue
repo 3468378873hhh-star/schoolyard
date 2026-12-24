@@ -34,7 +34,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getArticles } from '../api/article'
 import { getCategoryById } from '../api/category'
@@ -46,30 +46,43 @@ const categoryName = ref('')
 const failedCovers = ref({})
 const loading = ref(true)
 
-onMounted(() => {
-  const categoryId = parseInt(route.params.id)
-  loadArticles(categoryId)
-  loadCategoryName(categoryId)
+// 分类间切换时组件会被 Vue 复用（顶栏分类常驻），必须监听参数变化重新加载，
+// 否则点了新分类页面不更新、刷新才好。loadSeq 防快速切换时旧请求覆盖新结果。
+let loadSeq = 0
+const loadCategory = (id) => {
+  const categoryId = parseInt(id)
+  if (!categoryId) return
+  const seq = ++loadSeq
+  articles.value = []
+  categoryName.value = ''
+  failedCovers.value = {}
+  loadArticles(categoryId, seq)
+  loadCategoryName(categoryId, seq)
+}
+
+onMounted(() => loadCategory(route.params.id))
+watch(() => route.params.id, (id) => {
+  if (id && route.path.startsWith('/category/')) loadCategory(id)
 })
 
-const loadArticles = async (categoryId) => {
+const loadArticles = async (categoryId, seq) => {
   loading.value = true
   try {
     const res = await getArticles({ categoryId, page: 1, size: 50 })
-    if (res.success) {
+    if (seq === loadSeq && res.success) {
       articles.value = res.data
     }
   } catch (err) {
     console.error('加载文章失败:', err)
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
-const loadCategoryName = async (categoryId) => {
+const loadCategoryName = async (categoryId, seq) => {
   try {
     const res = await getCategoryById(categoryId)
-    if (res.success) {
+    if (seq === loadSeq && res.success) {
       categoryName.value = res.data.name
     }
   } catch (err) {
