@@ -10,6 +10,7 @@
 
 | 版本 | 日期 (Asia/Shanghai) | Commit | 主要变更 | 源码包 |
 |---|---|---|---|---|
+| v2.6.0 | 2026-12-25 17:30 | [9c6ae2b](https://github.com/3468378873hhh-star/schoolyard/commit/9c6ae2bc5dfb3e3a098177ed1629cfec5b475e73) | Element Plus 按需加载（首屏 -80%）+ 阅读体验（目录/进度/预计时长/代码复制/位置恢复）+ 首页四流与前沿现代视觉重做 + 安全审计（登录态/资源级权限/SSRF 白名单/幂等唯一约束/登录锁定） | campus-blog-v2.6.0.zip |
 | v2.5.0 | 2026-12-25 00:04 | [e9e364f](https://github.com/3468378873hhh-star/schoolyard/commit/e9e364fc691b0de55aa00010678a9ea8b1519b2a) | 设计升级（设计令牌/Hero/骨架屏/阅读排版）+ 测试问题修复（相关推荐、搜索修复、封面不裁切、播放器自适应、邮箱隐私、XSS 净化、性能缓存） | campus-blog-v2.5.0.zip |
 | v2.4.1 | 2026-12-24 23:46 | [9d4f440](https://github.com/3468378873hhh-star/schoolyard/commit/9d4f44023e5fcffae844fc1d57b51ff37a350e50) | 修复分类切换需刷新（Category watch 路由参数 + router-view 按参数 key 重挂载） | campus-blog-v2.4.1.zip |
 | v2.4.0 | 2026-12-24 23:34 | [9ca1901](https://github.com/3468378873hhh-star/schoolyard/commit/9ca1901bbca242771c526ea77d71b22386287eff) | 移动端点击自愈（chunk 失效自动恢复+缓存策略）+ 内容丰富化（33 篇文章/74 评论/25 标签/11 视频） | campus-blog-v2.4.0.zip |
