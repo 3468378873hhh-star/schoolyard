@@ -9,6 +9,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     ArticleCard: typeof import('./components/ArticleCard.vue')['default']
     Carousel: typeof import('./components/Carousel.vue')['default']
+    CommandPalette: typeof import('./components/CommandPalette.vue')['default']
     CommentItem: typeof import('./components/CommentItem.vue')['default']
     ElDialog: typeof import('element-plus/es')['ElDialog']
     ElPagination: typeof import('element-plus/es')['ElPagination']

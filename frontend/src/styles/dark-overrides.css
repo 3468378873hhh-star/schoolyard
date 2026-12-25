@@ -1,0 +1,58 @@
+/* 旧页面深色适配（v2.7.0 从 App.vue 拆出：仅暗色模式时动态加载，
+   浅色首屏不背这部分体积；目标均为懒加载页面组件） */
+/* ============ 旧页面深色适配（Category/UserProfile/Login/Register/admin） ============ */
+html.dark .article-card,
+html.dark .sidebar-section,
+html.dark .article-content,
+html.dark .comments-section,
+html.dark .login-container,
+html.dark .register-container,
+html.dark .profile-card,
+html.dark .profile-section,
+html.dark .admin-card,
+html.dark .form-container {
+  background: var(--md-surface-container-low) !important;
+  box-shadow: none;
+}
+
+html.dark .article-title,
+html.dark .hot-title,
+html.dark .article-body,
+html.dark .comment-content,
+html.dark .category-list li a,
+html.dark .category-title,
+html.dark .login-title,
+html.dark .register-title,
+html.dark .username {
+  color: var(--md-on-surface) !important;
+}
+
+html.dark .article-summary,
+html.dark .sidebar-section h3,
+html.dark .article-meta,
+html.dark .comment-meta {
+  color: var(--md-on-surface-variant) !important;
+}
+
+html.dark .category {
+  background: var(--md-surface-container-high) !important;
+  color: var(--md-on-surface) !important;
+}
+
+html.dark .search-input,
+html.dark .comment-input,
+html.dark .form-input,
+html.dark .form-textarea,
+html.dark .form-select {
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  border-color: var(--md-outline-variant);
+}
+
+html.dark .hot-list li {
+  border-bottom-color: var(--md-outline-variant);
+}
+html.dark .hot-rank {
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+}

@@ -1,4 +1,4 @@
-# 校园博客系统 v2.6.0
+# 校园博客系统 v2.7.0
 
 > 📜 版本时间轴：每一版源码与对应 commit 见 [docs/VERSIONS.md](docs/VERSIONS.md)，
 > 提交历史：https://github.com/3468378873hhh-star/schoolyard/commits/main
@@ -6,6 +6,38 @@
 ## 项目简介
 
 校园博客系统是一个功能完善的校园内容分享平台，采用前后端分离架构，使用 Vue 3 + Spring Boot 开发。
+
+## v2.7.0 GitHub 研究落地版
+
+按 GitHub 同类项目研究（完整清单、许可证与取舍理由见 [docs/RESEARCH-github.md](docs/RESEARCH-github.md)，
+只借思路原创实现，不复制 GPL/AGPL 代码，零新依赖）：
+
+- 真实封面上传：写文章拖拽/点击上传，前端 Canvas 等比压缩（最长边 1600、质量 0.85、webp/jpeg），
+  预览/移除/进度/失败重试；外链输入保留为备选并提示自托管优先。后端存储抽象
+  local（默认）+ S3 兼容对象存储（环境变量切换，JDK HttpClient + SigV4 原创实现，无 SDK 依赖，
+  配置不全明确报错）；图片魔数 + 解码尺寸校验（单边 ≤8000px、≤40MP 防解压炸弹）。
+  **Render 免费档无持久盘，local 模式上传文件在服务重启/重新部署后会丢失**，长期保存须开通对象存储（见下）。
+- 命令面板搜索：Ctrl/Cmd+K 唤起（懒加载不进首屏），移动端全屏 sheet，分组文章/视频/标签/用户，
+  高亮、键盘上下+回车、最近搜索、热门词，复用 BM25+拼音；与页面内 SearchBox 并存不冲突。
+- 评论体验：最新/最热排序（评论点赞幂等表 + 乐观更新）、只看作者、作者标识、深层嵌套折叠、
+  评论/回复草稿自动保存、文章作者/管理员置顶（权限校验）。
+- 首页卡片层级：阅读时长、标签 chip、收藏数、精选大卡（克制版）、按压态；骨架屏与点赞收藏乐观反馈完善。
+- 通知：分组未读计数（后端真实聚合）、评论通知点击直达并高亮评论。
+
+### 对象存储开通步骤（站长本人操作，Muse 不代注册）
+
+1. 注册一个 S3 兼容对象存储（任选其一，免费额度足够校园站）：
+   Cloudflare R2（需绑卡验证，免费 10GB）/ Backblaze B2 / 自建 MinIO（需自有服务器）。
+2. 创建一个桶（Bucket），如 `campus-blog`，并开启公开读（R2 需绑定公开域名或启用 r2.dev 公开访问）。
+3. 创建 API 密钥（Access Key ID / Secret Access Key），权限只给该桶读写。
+4. 在 Render 控制台打开后端服务 `campus-blog-api` → Environment，设置：
+   `APP_STORAGE_TYPE=s3`、`APP_S3_ENDPOINT`（如 `https://<account-id>.r2.cloudflarestorage.com`）、
+   `APP_S3_BUCKET`、`APP_S3_ACCESS_KEY`、`APP_S3_SECRET_KEY`、
+   `APP_S3_PUBLIC_BASE_URL`（公开访问域名，如 `https://pub-xxxx.r2.dev`，不填则用 endpoint/bucket 拼）、
+   `APP_S3_REGION`（R2 填 `auto`，AWS S3 填区域如 `ap-southeast-1`）。
+5. 保存后 Render 自动重新部署后端；登录站点写文章上传一张封面，提示「封面已上传到对象存储」
+   且封面地址为公开域名即成功。此后上传文件不再受 Render 重启影响。
+   未开通前上传仍可用（local），但重启/重新部署后文件会丢失、封面变破图（前端有渐变兜底）。
 
 ## v2.6.0 按需加载 + 阅读体验 + 首页信息流 + 安全审计
 
@@ -42,7 +74,7 @@
 ## 项目结构
 
 ```
-campus-blog-v2.6.0/
+campus-blog-v2.7.0/
 ├── backend/                 # 后端Spring Boot项目
 │   ├── src/
 │   │   ├── main/
@@ -290,7 +322,7 @@ server: {
 
 ## 项目版本
 
-- **版本号**: v2.6.0
+- **版本号**: v2.7.0
 - **发布日期**: 2026-12-25
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)
 - **开发者**: 校园博客开发团队

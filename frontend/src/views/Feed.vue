@@ -50,7 +50,7 @@
         </div>
         <img
           v-else-if="item.coverImage && !failedCovers[item.id]"
-          :src="item.coverImage"
+          :src="resolveMediaUrl(item.coverImage)"
           :alt="item.title"
           class="feed-cover-img"
           loading="lazy"
@@ -91,7 +91,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import UserAvatar from '../components/UserAvatar.vue'
 import { getFeed } from '../api/social'
-import { getCurrentUser, formatCount, formatTime, gradientStyle } from '../utils'
+import { getCurrentUser, formatCount, formatTime, gradientStyle, resolveMediaUrl } from '../utils'
 
 const router = useRouter()
 const currentUser = ref(getCurrentUser())

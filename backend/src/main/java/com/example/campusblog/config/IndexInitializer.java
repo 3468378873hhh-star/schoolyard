@@ -58,7 +58,9 @@ public class IndexInitializer implements ApplicationRunner {
             new UniqueDef("uk_user_video_favorite", "video_favorites", List.of("user_id", "video_id")),
             new UniqueDef("uk_user_follow", "follows", List.of("user_id", "follow_id")),
             new UniqueDef("uk_article_tag", "article_tags", List.of("article_id", "tag_id")),
-            new UniqueDef("uk_video_tag", "video_tags", List.of("video_id", "tag_id"))
+            new UniqueDef("uk_video_tag", "video_tags", List.of("video_id", "tag_id")),
+            // v2.7.0 评论点赞幂等：一人对一条评论至多一行
+            new UniqueDef("uk_user_comment_like", "comment_likes", List.of("user_id", "comment_id"))
     );
 
     private static final List<IndexDef> INDEXES = List.of(
@@ -80,10 +82,13 @@ public class IndexInitializer implements ApplicationRunner {
 
     private final JdbcTemplate jdbcTemplate;
     private final DataSource dataSource;
+    private final SchemaMigrator schemaMigrator;
 
-    public IndexInitializer(JdbcTemplate jdbcTemplate, DataSource dataSource) {
+    public IndexInitializer(JdbcTemplate jdbcTemplate, DataSource dataSource,
+                            SchemaMigrator schemaMigrator) {
         this.jdbcTemplate = jdbcTemplate;
         this.dataSource = dataSource;
+        this.schemaMigrator = schemaMigrator;
     }
 
     @Override
@@ -114,6 +119,9 @@ public class IndexInitializer implements ApplicationRunner {
         }
         log.info("IndexInitializer 完成：新建 {}，已存在 {}，失败 {}（共 {}）",
                 created, existed, failed, INDEXES.size());
+        // v2.7.0 结构迁移先行（建 comment_likes/补列），再补唯一约束
+        schemaMigrator.ensureCommentExtras();
+        schemaMigrator.ensureNotificationExtras();
         ensureUniqueConstraints(product);
     }
 

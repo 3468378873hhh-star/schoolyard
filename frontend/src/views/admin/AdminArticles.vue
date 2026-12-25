@@ -85,7 +85,7 @@
             <input type="file" id="cover-upload" class="upload-input" accept="image/*" @change="uploadCover" />
             <label for="cover-upload" class="upload-label">点击上传封面图片</label>
             <div v-if="form.coverImage" class="image-preview">
-              <img :src="form.coverImage" alt="封面预览" class="preview-img" loading="lazy" decoding="async" />
+              <img :src="resolveMediaUrl(form.coverImage)" alt="封面预览" class="preview-img" loading="lazy" decoding="async" />
               <button type="button" @click="form.coverImage = ''" class="remove-img-btn">移除</button>
             </div>
           </div>
@@ -120,7 +120,7 @@ import { ref, onMounted, computed } from 'vue'
 import { getArticles, createArticle, updateArticle, deleteArticle as apiDeleteArticle, uploadImage } from '../../api/article'
 import { getCategories } from '../../api/category'
 import { getAllTags, createTag, bindTags } from '../../api/tag'
-import { formatDateTime } from '../../utils'
+import { formatDateTime, resolveMediaUrl } from '../../utils'
 const fmtTime = (_row, _col, value) => formatDateTime(value)
 
 const articles = ref([])

@@ -46,6 +46,10 @@ public class Notification {
     @TableField(exist = false)
     private String actorAvatar;
 
+    /** 关联评论 ID（v2.7.0，notifications.comment_id 列原生 SQL 读写，点击直达锚点） */
+    @TableField(exist = false)
+    private Long commentId;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getUserId() { return userId; }
@@ -70,4 +74,6 @@ public class Notification {
     public void setActorName(String actorName) { this.actorName = actorName; }
     public String getActorAvatar() { return actorAvatar; }
     public void setActorAvatar(String actorAvatar) { this.actorAvatar = actorAvatar; }
+    public Long getCommentId() { return commentId; }
+    public void setCommentId(Long commentId) { this.commentId = commentId; }
 }

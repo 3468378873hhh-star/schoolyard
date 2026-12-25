@@ -8,7 +8,7 @@
         </transition>
       </router-view>
     </main>
-    <Footer />
+    <component :is="footerComp" v-if="footerComp" />
     <!-- 移动端底部导航 -->
     <nav class="bottom-nav">
       <router-link to="/" class="bottom-nav-item" :class="{ active: isActive('/') }">
@@ -27,6 +27,8 @@
         <span class="bottom-nav-icon">👤</span><span>我的</span>
       </router-link>
     </nav>
+    <!-- 命令面板（v2.7.0）：首次唤起才加载 chunk，不进首屏包 -->
+    <component :is="paletteComp" v-if="paletteComp" :open="paletteOpen" @close="paletteOpen = false" />
     <div class="floating-actions">
       <button class="float-btn" :title="darkMode ? '切换浅色模式' : '切换暗色模式'" @click="toggleDarkMode">
         {{ darkMode ? '☀️' : '🌙' }}
@@ -37,13 +39,31 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 import Header from './components/Header.vue'
-import Footer from './components/Footer.vue'
-import { getCurrentUser } from './utils'
+import { getCurrentUser } from './utils/index.ts'
 
 const route = useRoute()
+
+// 命令面板搜索（v2.7.0）：Ctrl/Cmd+K 或顶栏搜索按钮（自定义事件）唤起
+// 手工动态 import 而非 defineAsyncComponent：避免 Vue 异步组件运行时进首屏 vendor
+const paletteComp = shallowRef(null)
+const footerComp = shallowRef(null)
+const paletteOpen = ref(false)
+const openPalette = async () => {
+  if (!paletteComp.value) {
+    paletteComp.value = (await import('./components/CommandPalette.vue')).default
+  }
+  paletteOpen.value = true
+}
+const onGlobalKeydown = (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    if (paletteOpen.value) paletteOpen.value = false
+    else openPalette()
+  }
+}
 
 // 带参数页面（分类/文章/视频/频道/个人页）参数变化时强制重挂载，
 // 避免同组件复用导致点了新分类/新文章页面不更新、刷新才好。
@@ -55,8 +75,13 @@ const viewKey = computed(() =>
 
 // 暗色模式：localStorage 持久化，html.dark 配合 Element Plus 暗色变量
 const darkMode = ref(localStorage.getItem('campus-blog-theme') === 'dark')
+let darkCssLoaded = false
 const applyTheme = () => {
   document.documentElement.classList.toggle('dark', darkMode.value)
+  if (darkMode.value && !darkCssLoaded) {
+    darkCssLoaded = true
+    import('./styles/dark-overrides.css')
+  }
 }
 const toggleDarkMode = () => {
   darkMode.value = !darkMode.value
@@ -71,10 +96,22 @@ const backToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
 onMounted(() => {
   applyTheme()
+  // 页脚在首屏之外：闲时懒加载，不占首屏体积（v2.7.0）
+  const loadFooter = async () => {
+    footerComp.value = (await import('./components/Footer.vue')).default
+  }
+  if ('requestIdleCallback' in window) window.requestIdleCallback(loadFooter)
+  else window.setTimeout(loadFooter, 300)
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('open-command-palette', openPalette)
   onScroll()
 })
-onUnmounted(() => window.removeEventListener('scroll', onScroll))
+onUnmounted(() => {
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('open-command-palette', openPalette)
+})
 
 const isActive = (prefix) => prefix === '/' ? route.path === '/' : route.path.startsWith(prefix)
 const profilePath = computed(() => {
@@ -195,60 +232,4 @@ const profilePath = computed(() => {
   }
 }
 
-/* ============ 旧页面深色适配（Category/UserProfile/Login/Register/admin） ============ */
-html.dark .article-card,
-html.dark .sidebar-section,
-html.dark .article-content,
-html.dark .comments-section,
-html.dark .login-container,
-html.dark .register-container,
-html.dark .profile-card,
-html.dark .profile-section,
-html.dark .admin-card,
-html.dark .form-container {
-  background: var(--md-surface-container-low) !important;
-  box-shadow: none;
-}
-
-html.dark .article-title,
-html.dark .hot-title,
-html.dark .article-body,
-html.dark .comment-content,
-html.dark .category-list li a,
-html.dark .category-title,
-html.dark .login-title,
-html.dark .register-title,
-html.dark .username {
-  color: var(--md-on-surface) !important;
-}
-
-html.dark .article-summary,
-html.dark .sidebar-section h3,
-html.dark .article-meta,
-html.dark .comment-meta {
-  color: var(--md-on-surface-variant) !important;
-}
-
-html.dark .category {
-  background: var(--md-surface-container-high) !important;
-  color: var(--md-on-surface) !important;
-}
-
-html.dark .search-input,
-html.dark .comment-input,
-html.dark .form-input,
-html.dark .form-textarea,
-html.dark .form-select {
-  background: var(--md-surface-container-low);
-  color: var(--md-on-surface);
-  border-color: var(--md-outline-variant);
-}
-
-html.dark .hot-list li {
-  border-bottom-color: var(--md-outline-variant);
-}
-html.dark .hot-rank {
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface-variant);
-}
 </style>

@@ -225,6 +225,9 @@ public class SearchController {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("articles", pageArticles);
         data.put("videos", pageVideos);
+        // 命令面板分组（v2.7.0）：标签/用户同源真实查询（名称子串或拼音命中），不暴露邮箱
+        data.put("tags", searchTags(words));
+        data.put("users", searchUsers(words));
         data.put("total", total);
         // 分组总数（v2.5.0）：前端分组标题用真实总数，避免与总计差数
         data.put("articleTotal", articleTotal);
@@ -236,6 +239,81 @@ public class SearchController {
         body.put("page", page);
         body.put("size", size);
         return body;
+    }
+
+    /** 标签分组：全部标签（≤200）在内存做子串/拼音匹配，最多 5 条 */
+    private List<Map<String, Object>> searchTags(List<String> words) {
+        if (words.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT id, name FROM tags WHERE status = 1 ORDER BY id LIMIT 200");
+            for (Map<String, Object> row : rows) {
+                Object nameObj = row.get("name") != null ? row.get("name") : row.get("NAME");
+                Object idObj = row.get("id") != null ? row.get("id") : row.get("ID");
+                if (nameObj == null || idObj == null) continue;
+                String name = String.valueOf(nameObj);
+                if (matchesWords(words, name)) {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", ((Number) idObj).longValue());
+                    item.put("name", name);
+                    result.add(item);
+                    if (result.size() >= 5) break;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return result;
+    }
+
+    /** 用户分组：昵称/用户名子串或拼音匹配，最多 5 条，只回 id/昵称/用户名/头像 */
+    private List<Map<String, Object>> searchUsers(List<String> words) {
+        if (words.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT id, username, nickname, avatar FROM users "
+                            + "WHERE status = 1 ORDER BY id LIMIT 200");
+            for (Map<String, Object> row : rows) {
+                String nickname = str(row, "nickname");
+                String username = str(row, "username");
+                String display = nickname != null && !nickname.isBlank() ? nickname : username;
+                if (display == null || !(matchesWords(words, display)
+                        || (username != null && matchesWords(words, username)))) {
+                    continue;
+                }
+                Object idObj = row.get("id") != null ? row.get("id") : row.get("ID");
+                if (idObj == null) continue;
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("id", ((Number) idObj).longValue());
+                item.put("nickname", display);
+                item.put("username", username);
+                item.put("avatar", str(row, "avatar"));
+                result.add(item);
+                if (result.size() >= 5) break;
+            }
+        } catch (Exception ignored) {
+        }
+        return result;
+    }
+
+    private String str(Map<String, Object> row, String key) {
+        Object v = row.get(key) != null ? row.get(key) : row.get(key.toUpperCase());
+        return v == null ? null : String.valueOf(v);
+    }
+
+    private boolean matchesWords(List<String> words, String text) {
+        String lower = text.toLowerCase();
+        for (String word : words) {
+            String w = word.toLowerCase();
+            if (lower.contains(w)) return true;
+            if (Pinyin.isPinyinQuery(word) && Pinyin.matchScore(word, text) > 0) return true;
+        }
+        return false;
     }
 
     /** 搜索建议：匹配文章/视频标题与标签名（支持拼音首字母/全拼），最多 8 条 */

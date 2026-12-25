@@ -10,6 +10,7 @@ import com.example.campusblog.entity.User;
 import com.example.campusblog.mapper.ArticleMapper;
 import com.example.campusblog.mapper.UserMapper;
 import com.example.campusblog.service.ArticleService;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,9 +25,11 @@ import java.util.stream.Collectors;
 public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> implements ArticleService {
 
     private final UserMapper userMapper;
+    private final JdbcTemplate jdbcTemplate;
 
-    public ArticleServiceImpl(UserMapper userMapper) {
+    public ArticleServiceImpl(UserMapper userMapper, JdbcTemplate jdbcTemplate) {
         this.userMapper = userMapper;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -152,8 +155,68 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 .setSql("comment_count = COALESCE(comment_count, 0) + 1"));
     }
 
+    /**
+     * 批量填充卡片元信息（v2.7.0）：标签 chip / 收藏数 / 预计阅读分钟。
+     * 三次 IN 批量查询，避免 N+1；任一查询失败只降级该项，不影响列表。
+     * 阅读分钟：正文已加载时按去标签字数/400，列表瘦身查询时按
+     * CHAR_LENGTH(content)/500 估算（含 HTML 标签的折算），至少 1 分钟。
+     */
+    private void fillCardMeta(Collection<Article> articles) {
+        if (articles == null || articles.isEmpty()) return;
+        List<Long> ids = articles.stream().map(Article::getId)
+                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return;
+        }
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        Map<Long, List<String>> tagMap = new java.util.HashMap<>();
+        try {
+            jdbcTemplate.query(
+                    "SELECT x.article_id AS owner_id, t.name AS name FROM article_tags x "
+                            + "JOIN tags t ON t.id = x.tag_id WHERE x.article_id IN ("
+                            + placeholders + ") ORDER BY t.id",
+                    rs -> {
+                        tagMap.computeIfAbsent(rs.getLong("owner_id"),
+                                k -> new java.util.ArrayList<>()).add(rs.getString("name"));
+                    }, ids.toArray());
+        } catch (Exception ignored) {
+        }
+        Map<Long, Integer> favoriteMap = new java.util.HashMap<>();
+        try {
+            jdbcTemplate.query(
+                    "SELECT article_id, COUNT(*) AS cnt FROM article_favorites "
+                            + "WHERE article_id IN (" + placeholders + ") GROUP BY article_id",
+                    rs -> {
+                        favoriteMap.put(rs.getLong("article_id"), rs.getInt("cnt"));
+                    }, ids.toArray());
+        } catch (Exception ignored) {
+        }
+        Map<Long, Long> lengthMap = new java.util.HashMap<>();
+        try {
+            jdbcTemplate.query(
+                    "SELECT id, CHAR_LENGTH(content) AS len FROM articles WHERE id IN ("
+                            + placeholders + ")",
+                    rs -> {
+                        lengthMap.put(rs.getLong("id"), rs.getLong("len"));
+                    }, ids.toArray());
+        } catch (Exception ignored) {
+        }
+        for (Article a : articles) {
+            a.setTags(tagMap.getOrDefault(a.getId(), List.of()));
+            a.setFavoriteCount(favoriteMap.getOrDefault(a.getId(), 0));
+            if (a.getContent() != null && !a.getContent().isBlank()) {
+                int chars = a.getContent().replaceAll("<[^>]+>", "").length();
+                a.setReadingMinutes(Math.max(1, (int) Math.ceil(chars / 400.0)));
+            } else {
+                long len = lengthMap.getOrDefault(a.getId(), 0L);
+                a.setReadingMinutes(Math.max(1, (int) Math.ceil(len / 500.0)));
+            }
+        }
+    }
+
     /** 批量填充作者昵称/头像（一次 IN 查询，避免 N+1） */
     private void fillAuthors(Collection<Article> articles) {
+        fillCardMeta(articles);
         List<Long> authorIds = articles.stream()
                 .map(Article::getAuthorId)
                 .filter(Objects::nonNull)

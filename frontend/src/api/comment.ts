@@ -12,3 +12,15 @@ export const createComment = (data: Payload) => {
 export const deleteComment = (id: Id) => {
   return request.delete(`/comment/${id}`)
 }
+
+export const getCommentsSorted = (articleId: Id, sort: 'latest' | 'hot') => {
+  return request.get(`/comment/article/${articleId}`, { params: { sort } })
+}
+
+export const toggleCommentLike = (id: Id) => {
+  return request.post(`/comment/${id}/like`)
+}
+
+export const pinComment = (id: Id, pinned: boolean) => {
+  return request.post(`/comment/${id}/pin`, { pinned })
+}

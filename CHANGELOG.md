@@ -1,5 +1,35 @@
 # 变更记录
 
+## v2.7.0（2026-12-25）
+
+GitHub 研究落地版：研究清单与取舍见 docs/RESEARCH-github.md（star 为 2026-12-25 量级），
+只借思路原创实现、不复制 GPL/AGPL 代码、零新依赖；已有功能核查后只补缺口。
+
+- 真实封面上传：WriteArticle 拖拽/点击上传 + 前端 Canvas 等比压缩（最长边 1600、质量 0.85、
+  优先 webp 回退 jpeg、GIF 原样保动画）+ 预览/移除/进度/失败重试，外链输入降为备选并提示
+  自托管优先与本地盘易失风险；后端 FileController 重构为 StorageService 存储抽象
+  （local 默认 + S3 兼容：APP_STORAGE_TYPE=s3 与 APP_S3_ENDPOINT/BUCKET/ACCESS_KEY/
+  SECRET_KEY/PUBLIC_BASE_URL/REGION 环境变量，JDK HttpClient + SigV4 PUT 原创实现，
+  配置不全明确报错不静默回退）；魔数保留并新增解码尺寸校验（单边 ≤8000px、≤40MP
+  防解压炸弹，webp 手工解析帧头）；render.yaml 加 /uploads/* rewrite 与 APP_* env 占位，
+  前端 resolveMediaUrl 在 onrender 域名直拼后端域名双保险，本地 dev 走 vite proxy；
+  README 写明对象存储开通步骤（站长本人注册填 env）与本地盘易失警告。
+  核查：头像/后台图片上传接口此前已存在，本版统一走同一存储抽象。
+- 命令面板搜索：Ctrl/Cmd+K 唤起、顶栏搜索入口、移动端全屏 sheet、分组文章/视频/标签/用户
+  （搜索接口新增 tags/users 真实分组，不暴露邮箱）、关键词高亮、键盘上下+回车、Esc 关闭、
+  焦点恢复、最近搜索 localStorage、热门词、骨架反馈；复用 BM25+拼音，懒加载 chunk 不进首屏，
+  与现有 SearchBox 并存不冲突。
+- 评论体验：最新/最热排序（新增 comment_likes 幂等唯一约束 + 点赞接口 + 前端乐观更新回滚）、
+  只看作者、作者标识、置顶标识、深层嵌套（depth≥2）折叠展开、评论与回复草稿 localStorage
+  自动保存；置顶 pinned 列幂等迁移（SchemaMigrator），仅文章作者/管理员可置顶（权限校验）。
+- 首页卡片层级：阅读时长（后端按正文长度估算）、标签 chip（可点进搜索）、收藏数
+  （article_favorites 真实计数，卡片元信息批量填充无 N+1）、推荐/热门首条精选大卡克制版、
+  按压态；骨架屏此前已有保留，文章点赞/收藏改乐观反馈失败回滚。
+- 通知：分组 Tab 未读计数（后端 GROUP BY 真实聚合，全部/评论/回复/点赞收藏/关注/订阅更新）、
+  评论/回复通知带 commentId 点击直达并高亮评论（旧通知无锚点只进文章）。
+- 首屏体积：入口 JS/CSS+vendor 304,460 B（v2.6.0 为 304,612 B，-152 B 不倒退；命令面板/页脚/暗色覆盖样式均懒加载，暗色用户另加载 1.25 kB dark-overrides.css）。
+- 版本号统一更新为 2.7.0。
+
 ## v2.6.0（2026-12-25）
 
 按 ChatGPT 2026-12-25 建议落地四项：Element Plus 按需加载、阅读体验、首页信息流、安全审计；并按用户要求重做首页视觉（纯前沿现代设计）。

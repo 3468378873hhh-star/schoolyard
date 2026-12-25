@@ -204,12 +204,29 @@ export function debounce<T extends (...args: never[]) => void>(
   }
 }
 
-/** 头像地址：完整 URL 直接用；相对路径原样返回（同源代理） */
+/**
+ * 媒体地址解析（v2.7.0）：上传文件存后端 /uploads/*。
+ * 线上前端静态站已配 rewrite 把 /uploads/* 反代到后端；为防 rewrite
+ * 生效前/失效时破图，前端在 onrender.com 域名下直接拼后端域名
+ * （campus-blog-api.onrender.com，与 render.yaml 后端服务名一致）。
+ * 本地 dev 走 vite proxy 的 /uploads 相对路径；完整 URL 原样返回。
+ */
+export function resolveMediaUrl(url?: string | null): string {
+  if (!url) return ''
+  const v = String(url)
+  if (/^(https?:|data:|blob:)/.test(v)) return v
+  const path = v.startsWith('/') ? v : `/${v}`
+  const host = typeof window !== 'undefined' ? window.location.hostname : ''
+  return path.startsWith('/uploads/') &&
+    host.endsWith('.onrender.com') &&
+    host !== 'campus-blog-api.onrender.com'
+    ? `https://campus-blog-api.onrender.com${path}`
+    : path
+}
+
+/** 头像地址：完整 URL 直接用；/uploads/* 走 resolveMediaUrl */
 export function avatarUrl(avatar?: string | null): string {
-  if (!avatar) return ''
-  const value = String(avatar)
-  if (/^(https?:|data:|blob:)/.test(value)) return value
-  return value.startsWith('/') ? value : `/${value}`
+  return resolveMediaUrl(avatar)
 }
 
 /** 由名称生成稳定的头像底色 */

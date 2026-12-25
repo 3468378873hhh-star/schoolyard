@@ -34,12 +34,20 @@ export const searchArticles = (keyword: string) => {
   return request.get('/article/search', { params: { keyword } })
 }
 
-export const uploadImage = (file: File) => {
+export const uploadImage = (
+  file: File,
+  onUploadProgress?: (percent: number) => void
+) => {
   const formData = new FormData()
   formData.append('file', file)
   return request.post('/file/upload/image', formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
+    },
+    onUploadProgress: (event) => {
+      if (onUploadProgress && event.total) {
+        onUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)))
+      }
     }
   })
 }

@@ -3,7 +3,9 @@ package com.example.campusblog.service;
 import com.example.campusblog.entity.Follow;
 import com.example.campusblog.entity.Notification;
 import com.example.campusblog.mapper.FollowMapper;
+import com.example.campusblog.config.SchemaMigrator;
 import com.example.campusblog.mapper.NotificationMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -18,10 +20,15 @@ public class NotificationService {
 
     private final NotificationMapper notificationMapper;
     private final FollowMapper followMapper;
+    private final JdbcTemplate jdbcTemplate;
+    private final SchemaMigrator schemaMigrator;
 
-    public NotificationService(NotificationMapper notificationMapper, FollowMapper followMapper) {
+    public NotificationService(NotificationMapper notificationMapper, FollowMapper followMapper,
+                               JdbcTemplate jdbcTemplate, SchemaMigrator schemaMigrator) {
         this.notificationMapper = notificationMapper;
         this.followMapper = followMapper;
+        this.jdbcTemplate = jdbcTemplate;
+        this.schemaMigrator = schemaMigrator;
     }
 
     /**
@@ -30,6 +37,12 @@ public class NotificationService {
      */
     public void notify(Long userId, Long actorId, String type, String title,
                        String content, String targetType, Long targetId) {
+        notify(userId, actorId, type, title, content, targetType, targetId, null);
+    }
+
+    /** 带评论锚点的通知（v2.7.0）：点击直达文章并高亮该评论 */
+    public void notify(Long userId, Long actorId, String type, String title,
+                       String content, String targetType, Long targetId, Long commentId) {
         if (userId == null || userId.equals(actorId)) {
             return;
         }
@@ -44,6 +57,11 @@ public class NotificationService {
             n.setTargetId(targetId);
             n.setIsRead(0);
             notificationMapper.insert(n);
+            if (commentId != null && n.getId() != null) {
+                schemaMigrator.ensureNotificationExtras();
+                jdbcTemplate.update("UPDATE notifications SET comment_id = ? WHERE id = ?",
+                        commentId, n.getId());
+            }
         } catch (Exception ignored) {
             // 通知是旁路功能，失败不影响主流程
         }

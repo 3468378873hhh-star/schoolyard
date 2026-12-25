@@ -65,7 +65,7 @@
         </div>
 
         <div v-if="article.coverImage && !coverFailed" class="article-cover">
-          <img :src="article.coverImage" :alt="article.title" loading="eager" decoding="async" @error="coverFailed = true" />
+          <img :src="resolveMediaUrl(article.coverImage)" :alt="article.title" loading="eager" decoding="async" @error="coverFailed = true" />
         </div>
         <div v-else class="article-cover cover-fallback" :style="gradientStyle(article.coverGradient, article.id)">
           <span class="cover-fallback-letter">{{ (article.title || '文').charAt(0) }}</span>
@@ -141,12 +141,19 @@
 
       <!-- 评论区 -->
       <section class="comments-section">
-        <h2 class="comments-title">评论<template v-if="!commentsLoading">（{{ comments.length }}）</template></h2>
+        <div class="comments-head">
+          <h2 class="comments-title">评论<template v-if="!commentsLoading">（{{ comments.length }}）</template></h2>
+          <div class="comment-tools" role="group" aria-label="评论排序与筛选">
+            <button class="tool-chip" :class="{ active: commentSort === 'latest' }" @click="setCommentSort('latest')">最新</button>
+            <button class="tool-chip" :class="{ active: commentSort === 'hot' }" @click="setCommentSort('hot')">最热</button>
+            <button class="tool-chip" :class="{ active: onlyAuthor }" :aria-pressed="onlyAuthor" @click="onlyAuthor = !onlyAuthor">只看作者</button>
+          </div>
+        </div>
 
         <div v-if="currentUser" class="comment-form">
           <UserAvatar :avatar="currentUser.avatar" :name="currentUser.nickname || currentUser.username" :size="36" />
           <div class="comment-form-main">
-            <textarea v-model="newComment" class="comment-input" rows="3" placeholder="写下你的评论..."></textarea>
+            <textarea v-model="newComment" class="comment-input" rows="3" placeholder="写下你的评论...（草稿会自动保存）"></textarea>
             <div class="comment-form-actions">
               <button class="btn-primary small" :disabled="commentSubmitting || !newComment.trim()" @click="submitComment()">
                 {{ commentSubmitting ? '发表中...' : '发表评论' }}
@@ -172,10 +179,14 @@
             :key="comment.id"
             :comment="comment"
             :can-reply="!!currentUser"
+            :author-id="article.authorId"
+            :can-pin="canPinComments"
+            :highlight-id="highlightCommentId"
             @reply="handleReply"
+            @pin="handlePin"
           />
         </div>
-        <p v-else class="empty-tip small">还没有评论，来抢沙发吧</p>
+        <p v-else class="empty-tip small">{{ onlyAuthor ? '作者还没有发表评论' : '还没有评论，来抢沙发吧' }}</p>
       </section>
 
       <!-- 相关推荐（v2.5.0）：同分类/共同标签 -->
@@ -213,7 +224,7 @@ import CommentItem from '../components/CommentItem.vue'
 import ArticleCard from '../components/ArticleCard.vue'
 import { getArticleById } from '../api/article'
 import { getCategories } from '../api/category'
-import { getCommentsByArticleId, createComment } from '../api/comment'
+import { getCommentsByArticleId, createComment, pinComment } from '../api/comment'
 import {
   toggleArticleLike,
   toggleArticleFavorite,
@@ -225,7 +236,7 @@ import {
   unfollowUser,
   getFollowStatus
 } from '../api/social'
-import { getCurrentUser, formatCount, formatDate, buildCommentTree, copyToClipboard, gradientStyle, sanitizeHtml } from '../utils'
+import { getCurrentUser, formatCount, formatDate, buildCommentTree, copyToClipboard, gradientStyle, sanitizeHtml, resolveMediaUrl } from '../utils'
 
 const route = useRoute()
 const router = useRouter()
@@ -263,7 +274,62 @@ const categoryName = computed(() =>
 const isOwnArticle = computed(() =>
   currentUser.value && article.value && String(currentUser.value.id) === String(article.value.authorId)
 )
-const commentTree = computed(() => buildCommentTree(comments.value))
+// 评论体验（v2.7.0）：排序 最新/最热、只看作者、置顶恒在前、通知直达高亮
+const commentSort = ref('latest')
+const onlyAuthor = ref(false)
+const highlightCommentId = computed(() => route.query.commentId || null)
+const canPinComments = computed(
+  () =>
+    !!currentUser.value &&
+    !!article.value &&
+    (String(currentUser.value.id) === String(article.value.authorId) ||
+      currentUser.value.role === 1)
+)
+const commentTree = computed(() => {
+  let list = comments.value
+  if (onlyAuthor.value && article.value?.authorId != null) {
+    list = list.filter((c) => String(c.userId) === String(article.value.authorId))
+  }
+  const tree = buildCommentTree(list)
+  const replyCount = (node) =>
+    (node.children || []).reduce((sum, c) => sum + 1 + replyCount(c), 0)
+  tree.sort((a, b) => {
+    const pa = a.pinned ? 1 : 0
+    const pb = b.pinned ? 1 : 0
+    if (pa !== pb) return pb - pa
+    if (commentSort.value === 'hot') {
+      const ha = (a.likeCount || 0) * 2 + replyCount(a)
+      const hb = (b.likeCount || 0) * 2 + replyCount(b)
+      if (ha !== hb) return hb - ha
+    }
+    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+  })
+  // 子回复保持时间正序（对话顺序）
+  const sortChildren = (nodes) => {
+    nodes.forEach((n) => {
+      n.children?.sort((x, y) => new Date(x.createdAt || 0) - new Date(y.createdAt || 0))
+      if (n.children) sortChildren(n.children)
+    })
+  }
+  sortChildren(tree)
+  return tree
+})
+const setCommentSort = (sort) => {
+  commentSort.value = sort
+}
+const handlePin = async (comment) => {
+  try {
+    const res = await pinComment(comment.id, !comment.pinned)
+    if (res.success) {
+      ElMessage.success(comment.pinned ? '已取消置顶' : '评论已置顶')
+      await loadComments(article.value.id)
+    } else {
+      ElMessage.error(res.message || '操作失败')
+    }
+  } catch {
+    ElMessage.error('操作失败，请稍后再试')
+  }
+}
 // 正文渲染前白名单净化（覆盖存量数据，防存储型 XSS）
 const safeContent = computed(() => sanitizeHtml(article.value?.content || ''))
 const getCategoryName = (categoryId) =>
@@ -456,7 +522,31 @@ const loadComments = async (articleId) => {
   } finally {
     commentsLoading.value = false
   }
+  // 通知点击直达（v2.7.0）：定位并高亮目标评论
+  if (highlightCommentId.value) {
+    await nextTick()
+    document
+      .getElementById(`comment-${highlightCommentId.value}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
 }
+
+// 评论草稿自动保存（v2.7.0）：按文章+用户存 localStorage，发表后清除
+const commentDraftKey = () =>
+  `campus-blog-comment-draft:${route.params.id}:${currentUser.value?.id ?? 'guest'}`
+const restoreCommentDraft = () => {
+  try {
+    newComment.value = localStorage.getItem(commentDraftKey()) || ''
+  } catch {
+    newComment.value = ''
+  }
+}
+watch(newComment, (v) => {
+  try {
+    if (v.trim()) localStorage.setItem(commentDraftKey(), v)
+    else localStorage.removeItem(commentDraftKey())
+  } catch { /* 忽略 */ }
+})
 
 const loadRelated = async (id) => {
   relatedLoading.value = true
@@ -494,6 +584,7 @@ const updateReadingProgress = () => {
 }
 
 onMounted(() => {
+  restoreCommentDraft()
   loadArticle(route.params.id)
   loadCategories()
   window.addEventListener('scroll', updateReadingProgress, { passive: true })
@@ -509,6 +600,8 @@ onUnmounted(() => {
 watch(() => route.params.id, (id) => {
   if (id && route.path.startsWith('/article/')) {
     currentUser.value = getCurrentUser()
+    restoreCommentDraft()
+    onlyAuthor.value = false
     liked.value = false
     favorited.value = false
     following.value = false
@@ -527,21 +620,34 @@ const requireLogin = (action) => {
 
 const toggleLike = async () => {
   if (!article.value || !requireLogin('点赞')) return
+  // 乐观反馈（v2.7.0）：先本地切换，失败回滚，成功以服务端计数校准
+  const prevLiked = liked.value
+  const prevCount = likeCount.value
+  liked.value = !prevLiked
+  likeCount.value = Math.max(0, prevCount + (liked.value ? 1 : -1))
   try {
     const res = await toggleArticleLike(article.value.id, currentUser.value.id)
     if (res.success && res.data) {
       liked.value = !!res.data.liked
       likeCount.value = res.data.likeCount ?? likeCount.value
     } else {
+      liked.value = prevLiked
+      likeCount.value = prevCount
       ElMessage.error(res.message || '点赞失败')
     }
   } catch {
+    liked.value = prevLiked
+    likeCount.value = prevCount
     ElMessage.error('点赞失败，请稍后再试')
   }
 }
 
 const toggleFavorite = async () => {
   if (!article.value || !requireLogin('收藏')) return
+  const prevFavorited = favorited.value
+  const prevCount = favoriteCount.value
+  favorited.value = !prevFavorited
+  favoriteCount.value = Math.max(0, prevCount + (favorited.value ? 1 : -1))
   try {
     const res = await toggleArticleFavorite(article.value.id, currentUser.value.id)
     if (res.success && res.data) {
@@ -549,9 +655,13 @@ const toggleFavorite = async () => {
       favoriteCount.value = res.data.favoriteCount ?? favoriteCount.value
       ElMessage.success(favorited.value ? '已加入我的收藏' : '已取消收藏')
     } else {
+      favorited.value = prevFavorited
+      favoriteCount.value = prevCount
       ElMessage.error(res.message || '收藏失败')
     }
   } catch {
+    favorited.value = prevFavorited
+    favoriteCount.value = prevCount
     ElMessage.error('收藏失败，请稍后再试')
   }
 }
@@ -1068,4 +1178,34 @@ html.dark .favorite-btn.active {
     font-size: 24px;
   }
 }
+.comments-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.comments-head .comments-title { margin-bottom: 0; }
+.comment-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.tool-chip {
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface-variant);
+  border-radius: var(--md-radius-full);
+  padding: 7px 16px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
+}
+.tool-chip.active {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  border-color: transparent;
+}
+.tool-chip:active { transform: scale(0.94); background: var(--md-state-press); }
+.action-btn:active { transform: scale(0.96); }
 </style>

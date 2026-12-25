@@ -7,7 +7,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { avatarUrl, nameColor } from '../utils'
+import { avatarUrl, nameColor } from '../utils/index.ts'
 
 const props = defineProps({
   avatar: { type: String, default: '' },

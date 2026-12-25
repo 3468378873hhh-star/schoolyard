@@ -1,7 +1,7 @@
 <template>
-  <router-link :to="`/article/${article.id}`" class="article-card">
+  <router-link :to="`/article/${article.id}`" class="article-card" :class="{ featured }">
     <span class="cover-wrap">
-      <img v-if="article.coverImage && !coverFailed" :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="coverFailed = true" />
+      <img v-if="article.coverImage && !coverFailed" :src="resolveMediaUrl(article.coverImage)" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="coverFailed = true" />
       <span v-else class="article-cover cover-gradient" :style="gradientStyle(article.coverGradient, article.id)">
         <span class="cover-letter">{{ (article.title || '文').charAt(0) }}</span>
       </span>
@@ -13,6 +13,16 @@
       </div>
       <h3 class="article-title" v-html="titleHtml"></h3>
       <p v-if="summary" class="article-summary" v-html="summaryHtml"></p>
+      <div v-if="tagList.length" class="tag-row">
+        <span
+          v-for="tag in tagList"
+          :key="tag"
+          class="tag-chip"
+          role="link"
+          :aria-label="`查看标签 ${tag} 的内容`"
+          @click.stop.prevent="goTag(tag)"
+        >#{{ tag }}</span>
+      </div>
       <div class="article-meta">
         <span v-if="article.authorName" class="meta-author" @click.stop.prevent="goChannel">
           <UserAvatar :avatar="article.authorAvatar" :name="article.authorName" :size="22" />
@@ -21,7 +31,9 @@
         <span class="meta-stats">
           <span>👁 {{ formatCount(article.viewCount) }}</span>
           <span>❤ {{ formatCount(article.likeCount) }}</span>
+          <span v-if="article.favoriteCount != null">⭐ {{ formatCount(article.favoriteCount) }}</span>
           <span>💬 {{ formatCount(article.commentCount) }}</span>
+          <span class="reading-time">📖 约 {{ readingMinutes }} 分钟</span>
         </span>
       </div>
     </div>
@@ -32,12 +44,14 @@
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import UserAvatar from './UserAvatar.vue'
-import { gradientStyle, formatCount, formatTime, highlightKeyword } from '../utils'
+import { gradientStyle, formatCount, formatTime, highlightKeyword, resolveMediaUrl } from '../utils'
 
 const props = defineProps({
   article: { type: Object, required: true },
   categoryName: { type: String, default: '' },
-  keyword: { type: String, default: '' }
+  keyword: { type: String, default: '' },
+  // 精选大卡（v2.7.0 借 Aurora 杂志网格克制版：仅信息流首条放大封面与标题）
+  featured: { type: Boolean, default: false }
 })
 
 const router = useRouter()
@@ -47,6 +61,18 @@ const summary = computed(() => props.article.summary || props.article.descriptio
 const titleHtml = computed(() => highlightKeyword(props.article.title || '', props.keyword))
 const summaryHtml = computed(() => highlightKeyword(summary.value, props.keyword))
 
+const tagList = computed(() =>
+  Array.isArray(props.article.tags) ? props.article.tags.slice(0, 3) : []
+)
+const readingMinutes = computed(() => {
+  const m = Number(props.article.readingMinutes)
+  if (m > 0) return m
+  const chars = String(summary.value || '').length
+  return Math.max(1, Math.ceil(chars / 400))
+})
+const goTag = (tag) => {
+  router.push({ path: '/search', query: { keyword: tag } })
+}
 const goChannel = () => {
   if (props.article.authorId) router.push(`/channel/${props.article.authorId}`)
 }
@@ -180,7 +206,39 @@ const goChannel = () => {
 .meta-author:hover {
   color: var(--md-primary);
 }
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.tag-chip {
+  font-size: var(--md-type-caption);
+  font-weight: 600;
+  color: var(--md-primary);
+  background: var(--md-state-hover);
+  padding: 2px 10px;
+  border-radius: var(--md-radius-full);
+  transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
+}
+.tag-chip:hover { background: var(--md-primary-container); }
+.tag-chip:active { transform: scale(0.94); }
+.reading-time { white-space: nowrap; }
+.article-card.featured .cover-wrap {
+  width: 300px;
+  height: 190px;
+}
+.article-card.featured .article-title {
+  font-size: 22px;
+  -webkit-line-clamp: 3;
+}
+.article-card.featured .article-summary { -webkit-line-clamp: 3; }
 @media (max-width: 640px) {
+  .article-card.featured .cover-wrap {
+    width: 100%;
+    height: 210px;
+  }
+  .article-card.featured .article-title { font-size: 20px; }
   .article-card {
     flex-direction: column;
     gap: 12px;

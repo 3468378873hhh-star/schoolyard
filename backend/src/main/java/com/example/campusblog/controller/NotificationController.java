@@ -9,7 +9,9 @@ import com.example.campusblog.entity.User;
 import com.example.campusblog.mapper.NotificationMapper;
 import com.example.campusblog.mapper.UserMapper;
 import com.example.campusblog.service.AuthService;
+import com.example.campusblog.config.SchemaMigrator;
 import com.example.campusblog.util.Responses;
+import org.springframework.jdbc.core.JdbcTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,12 +35,17 @@ public class NotificationController {
     private final NotificationMapper notificationMapper;
     private final UserMapper userMapper;
     private final AuthService authService;
+    private final JdbcTemplate jdbcTemplate;
+    private final SchemaMigrator schemaMigrator;
 
     public NotificationController(NotificationMapper notificationMapper, UserMapper userMapper,
-                                  AuthService authService) {
+                                  AuthService authService, JdbcTemplate jdbcTemplate,
+                                  SchemaMigrator schemaMigrator) {
         this.notificationMapper = notificationMapper;
         this.userMapper = userMapper;
         this.authService = authService;
+        this.jdbcTemplate = jdbcTemplate;
+        this.schemaMigrator = schemaMigrator;
     }
 
     @GetMapping
@@ -65,6 +72,7 @@ public class NotificationController {
         wrapper.orderByDesc(Notification::getCreatedAt);
         IPage<Notification> result = notificationMapper.selectPage(new Page<>(page, size), wrapper);
         fillActors(result.getRecords());
+        fillCommentIds(result.getRecords());
         Map<String, Object> body = new HashMap<>();
         body.put("success", true);
         body.put("data", result.getRecords());
@@ -85,7 +93,38 @@ public class NotificationController {
         Long count = notificationMapper.selectCount(new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getUserId, userId)
                 .eq(Notification::getIsRead, 0));
-        return Responses.ok(Map.of("count", count == null ? 0 : count));
+        // 分组未读计数（v2.7.0）：真实 GROUP BY 聚合，前端 Tab 角标与之同源
+        Map<String, Long> groups = new java.util.LinkedHashMap<>();
+        groups.put("all", count == null ? 0L : count);
+        groups.put("comment", 0L);
+        groups.put("reply", 0L);
+        groups.put("interaction", 0L);
+        groups.put("follow", 0L);
+        groups.put("update", 0L);
+        try {
+            jdbcTemplate.query(
+                    "SELECT type, COUNT(*) AS cnt FROM notifications "
+                            + "WHERE user_id = ? AND is_read = 0 GROUP BY type",
+                    rs -> {
+                        String type = rs.getString("type");
+                        long cnt = rs.getLong("cnt");
+                        switch (type == null ? "" : type) {
+                            case "comment" -> groups.merge("comment", cnt, Long::sum);
+                            case "reply" -> groups.merge("reply", cnt, Long::sum);
+                            case "like", "favorite" -> groups.merge("interaction", cnt, Long::sum);
+                            case "follow" -> groups.merge("follow", cnt, Long::sum);
+                            case "subscription" -> groups.merge("update", cnt, Long::sum);
+                            default -> {
+                            }
+                        }
+                    }, userId);
+        } catch (Exception ignored) {
+            // 聚合失败时只给总数，角标降级不编造
+        }
+        Map<String, Object> data = new HashMap<>();
+        data.put("count", count == null ? 0 : count);
+        data.put("groups", groups);
+        return Responses.ok(data);
     }
 
     /** 批量已读：body {userId, ids:[...]} 或 {userId, all:true} */
@@ -114,6 +153,31 @@ public class NotificationController {
         }
         notificationMapper.update(null, wrapper);
         return Responses.ok("已标记为已读", null);
+    }
+
+    /** 批量填充评论锚点（v2.7.0）：点击通知直达并高亮评论 */
+    private void fillCommentIds(List<Notification> notifications) {
+        if (notifications.isEmpty()) {
+            return;
+        }
+        schemaMigrator.ensureNotificationExtras();
+        List<Long> ids = notifications.stream().map(Notification::getId)
+                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        String placeholders = String.join(",",
+                java.util.Collections.nCopies(ids.size(), "?"));
+        Map<Long, Long> map = new HashMap<>();
+        try {
+            jdbcTemplate.query("SELECT id, comment_id FROM notifications WHERE id IN ("
+                            + placeholders + ")",
+                    rs -> {
+                        long cid = rs.getLong("comment_id");
+                        if (!rs.wasNull()) {
+                            map.put(rs.getLong("id"), cid);
+                        }
+                    }, ids.toArray());
+        } catch (Exception ignored) {
+        }
+        notifications.forEach(n -> n.setCommentId(map.get(n.getId())));
     }
 
     private void fillActors(List<Notification> notifications) {

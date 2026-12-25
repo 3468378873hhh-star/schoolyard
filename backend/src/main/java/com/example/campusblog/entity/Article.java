@@ -39,6 +39,18 @@ public class Article {
     /** 推荐理由（SmartService 填充，不对应 articles 列） */
     @TableField(exist = false)
     private String reason;
+
+    /** 收藏数（v2.7.0，article_favorites 计数填充，卡片层级展示） */
+    @TableField(exist = false)
+    private Integer favoriteCount;
+
+    /** 标签名列表（v2.7.0，article_tags 关联填充，卡片 chip 展示） */
+    @TableField(exist = false)
+    private java.util.List<String> tags;
+
+    /** 预计阅读分钟（v2.7.0，按正文长度估算，卡片展示） */
+    @TableField(exist = false)
+    private Integer readingMinutes;
     
     @TableField("cover_image")
     private String coverImage;
@@ -138,6 +150,30 @@ public class Article {
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    public Integer getFavoriteCount() {
+        return favoriteCount;
+    }
+
+    public void setFavoriteCount(Integer favoriteCount) {
+        this.favoriteCount = favoriteCount;
+    }
+
+    public java.util.List<String> getTags() {
+        return tags;
+    }
+
+    public void setTags(java.util.List<String> tags) {
+        this.tags = tags;
+    }
+
+    public Integer getReadingMinutes() {
+        return readingMinutes;
+    }
+
+    public void setReadingMinutes(Integer readingMinutes) {
+        this.readingMinutes = readingMinutes;
     }
 
     public String getCoverImage() {

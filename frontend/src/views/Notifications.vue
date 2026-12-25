@@ -19,6 +19,9 @@
         @click="selectTab(tab.value)"
       >
         {{ tab.label }}
+        <span v-if="unreadGroups[tab.value || 'all']" class="tab-badge">
+          {{ unreadGroups[tab.value || 'all'] > 99 ? '99+' : unreadGroups[tab.value || 'all'] }}
+        </span>
       </button>
     </div>
 
@@ -77,7 +80,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 // ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
-import { getNotifications, markNotificationsRead } from '../api/social'
+import { getNotifications, markNotificationsRead, getUnreadCount } from '../api/social'
 import { getCurrentUser, formatTime } from '../utils'
 
 const router = useRouter()
@@ -99,7 +102,20 @@ const tabs = [
   { value: 'update', label: '订阅更新' }
 ]
 
-const hasUnread = computed(() => notifications.value.some((n) => !n.isRead))
+// 分组未读计数（v2.7.0）：以后端 GROUP BY 聚合为准，Tab 角标与全部已读按钮同源
+const unreadGroups = ref({})
+const hasUnread = computed(
+  () => (unreadGroups.value.all || 0) > 0 || notifications.value.some((n) => !n.isRead)
+)
+const loadUnreadGroups = async () => {
+  if (!currentUser.value) return
+  try {
+    const res = await getUnreadCount(currentUser.value.id)
+    if (res.success && res.data) {
+      unreadGroups.value = res.data.groups || { all: res.data.count || 0 }
+    }
+  } catch { /* 角标失败不影响列表 */ }
+}
 
 const typeIcon = (type) => {
   const icons = {
@@ -157,9 +173,15 @@ const openNotification = async (item) => {
   if (!item.isRead) {
     item.isRead = 1
     await markRead([item.id])
+    loadUnreadGroups()
   }
   if (item.targetType === 'article' && item.targetId) {
-    router.push(`/article/${item.targetId}`)
+    // 评论/回复通知直达并高亮评论（v2.7.0，旧通知无 commentId 时只进文章）
+    router.push(
+      item.commentId
+        ? { path: `/article/${item.targetId}`, query: { commentId: item.commentId } }
+        : `/article/${item.targetId}`
+    )
   } else if (item.targetType === 'video' && item.targetId) {
     router.push(`/video/${item.targetId}`)
   } else if (item.targetType === 'user' && item.targetId) {
@@ -175,6 +197,7 @@ const markAllRead = async () => {
     const res = await markNotificationsRead({ userId: currentUser.value.id, all: true })
     if (res.success) {
       notifications.value.forEach((n) => { n.isRead = 1 })
+      unreadGroups.value = {}
       ElMessage.success('已全部标记为已读')
     } else {
       ElMessage.error(res.message || '操作失败')
@@ -193,6 +216,7 @@ onMounted(() => {
     return
   }
   loadNotifications()
+  loadUnreadGroups()
 })
 </script>
 
@@ -286,4 +310,21 @@ onMounted(() => {
   margin-top: 26px;
   justify-content: center;
 }
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--md-error);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+html.dark .tab-badge { color: #601410; }
+.notification-item:active { transform: scale(0.99); }
 </style>

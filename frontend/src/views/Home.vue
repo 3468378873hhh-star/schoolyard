@@ -154,7 +154,7 @@
               <span v-else-if="activeFlow === 'hot'" class="reason-chip hot-chip">🔥 热度第 {{ index + 1 }} · 👁 {{ formatCount(item.viewCount) }}</span>
               <span v-else-if="activeFlow === 'following'" class="reason-chip follow-chip">👤 你关注的作者 · {{ item.kind === 'video' ? '视频' : '文章' }}</span>
               <VideoCard v-if="item.kind === 'video'" :video="item" />
-              <ArticleCard v-else :article="item" :category-name="getCategoryName(item.categoryId)" />
+              <ArticleCard v-else :article="item" :category-name="getCategoryName(item.categoryId)" :featured="index === 0 && (activeFlow === 'recommend' || activeFlow === 'hot')" />
             </div>
           </div>
 

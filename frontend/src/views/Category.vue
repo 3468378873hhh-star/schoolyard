@@ -4,7 +4,7 @@
     
     <div class="articles-list">
       <router-link v-for="article in articles" :key="article.id" :to="`/article/${article.id}`" class="article-card">
-        <img v-if="article.coverImage && !failedCovers[article.id]" :src="article.coverImage" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="failedCovers = { ...failedCovers, [article.id]: true }" />
+        <img v-if="article.coverImage && !failedCovers[article.id]" :src="resolveMediaUrl(article.coverImage)" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="failedCovers = { ...failedCovers, [article.id]: true }" />
         <div v-else class="article-cover cover-gradient" :style="gradientStyle(article.coverGradient, article.id)">
           <span class="cover-letter">{{ (article.title || '文').charAt(0) }}</span>
         </div>
@@ -47,7 +47,7 @@ import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getArticles } from '../api/article'
 import { getCategoryById } from '../api/category'
-import { gradientStyle } from '../utils'
+import { gradientStyle, resolveMediaUrl } from '../utils'
 
 const route = useRoute()
 const articles = ref([])

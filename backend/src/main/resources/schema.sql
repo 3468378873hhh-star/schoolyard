@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS comments (
     user_id BIGINT NOT NULL COMMENT '用户ID',
     content TEXT NOT NULL COMMENT '评论内容',
     parent_id BIGINT DEFAULT 0 COMMENT '父评论ID(0表示顶级评论)',
+    pinned INT DEFAULT 0 COMMENT '是否置顶(0:否,1:是，v2.7.0)',
     status INT DEFAULT 1 COMMENT '状态(0:禁用,1:启用)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -183,6 +184,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     content VARCHAR(500) COMMENT '通知内容',
     target_type VARCHAR(20) COMMENT '目标类型(article/video/user)',
     target_id BIGINT COMMENT '目标ID',
+    comment_id BIGINT COMMENT '关联评论ID(通知点击直达锚点，v2.7.0)',
     is_read TINYINT DEFAULT 0 COMMENT '是否已读(0:未读,1:已读)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -225,3 +227,16 @@ CREATE TABLE IF NOT EXISTS search_logs (
 --   idx_article_tags_tag               ON article_tags (tag_id)
 --   idx_video_tags_tag                 ON video_tags (tag_id)
 --   idx_follows_follow                 ON follows (follow_id)
+
+-- ================= v2.7.0 评论点赞 =================
+-- 老库由 SchemaMigrator 启动时幂等建表/补列（comments.pinned、notifications.comment_id），
+-- 唯一约束 uk_user_comment_like 由 IndexInitializer 幂等补建（先去重）。
+CREATE TABLE IF NOT EXISTS comment_likes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '点赞ID',
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    comment_id BIGINT NOT NULL COMMENT '评论ID',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY uk_user_comment_like (user_id, comment_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='评论点赞表';

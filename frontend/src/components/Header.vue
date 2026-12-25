@@ -23,6 +23,16 @@
           {{ category.name }}
         </router-link>
       </nav>
+      <button
+        class="btn-outline small palette-btn"
+        title="快速搜索（Ctrl / ⌘ + K）"
+        aria-label="快速搜索"
+        @click="openPalette"
+      >
+        <span aria-hidden="true">🔍</span>
+        <span class="palette-btn-text">搜索</span>
+        <kbd class="palette-kbd">Ctrl K</kbd>
+      </button>
       <div class="user-actions">
         <template v-if="!currentUser">
           <button class="btn-tonal small" @click="router.push('/register')">注册</button>
@@ -64,7 +74,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getCategories } from '../api/category'
 import { getUnreadCount } from '../api/social'
-import { getCurrentUser } from '../utils'
+import { getCurrentUser } from '../utils/index.ts'
 import UserAvatar from './UserAvatar.vue'
 
 const router = useRouter()
@@ -137,6 +147,10 @@ watch(() => route.fullPath, () => {
   loadUnread()
   menuOpen.value = false
 })
+
+const openPalette = () => {
+  window.dispatchEvent(new CustomEvent('open-command-palette'))
+}
 
 const logout = () => {
   localStorage.removeItem('user')
@@ -239,6 +253,12 @@ const logout = () => {
   margin: 0 6px;
 }
 
+.palette-btn { flex: none; gap: 8px; }
+.palette-kbd { font-size: 11px; opacity: 0.75; }
+@media (max-width: 768px) {
+  .palette-btn-text, .palette-kbd { display: none; }
+  .palette-btn { padding: 7px 12px; }
+}
 .user-actions {
   flex: none;
   display: flex;

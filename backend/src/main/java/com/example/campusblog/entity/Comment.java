@@ -39,6 +39,18 @@ public class Comment {
     @TableField(exist = false)
     private String userAvatar;
 
+    /** 是否置顶（v2.7.0，comments.pinned 列由 SchemaMigrator 幂等补齐，原生 SQL 读写） */
+    @TableField(exist = false)
+    private Integer pinned;
+
+    /** 点赞数（v2.7.0，comment_likes 计数填充） */
+    @TableField(exist = false)
+    private Integer likeCount;
+
+    /** 当前登录用户是否已点赞（v2.7.0，未登录为 false） */
+    @TableField(exist = false)
+    private Boolean likedByMe;
+
     public Long getId() {
         return id;
     }
@@ -117,5 +129,29 @@ public class Comment {
 
     public void setUserAvatar(String userAvatar) {
         this.userAvatar = userAvatar;
+    }
+
+    public Integer getPinned() {
+        return pinned;
+    }
+
+    public void setPinned(Integer pinned) {
+        this.pinned = pinned;
+    }
+
+    public Integer getLikeCount() {
+        return likeCount;
+    }
+
+    public void setLikeCount(Integer likeCount) {
+        this.likeCount = likeCount;
+    }
+
+    public Boolean getLikedByMe() {
+        return likedByMe;
+    }
+
+    public void setLikedByMe(Boolean likedByMe) {
+        this.likedByMe = likedByMe;
     }
 }
