@@ -5,11 +5,13 @@ import com.example.campusblog.entity.Comment;
 import com.example.campusblog.entity.User;
 import com.example.campusblog.mapper.UserMapper;
 import com.example.campusblog.service.ArticleService;
+import com.example.campusblog.service.AuthService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.CommentService;
 import com.example.campusblog.service.NotificationService;
 import com.example.campusblog.util.HtmlSanitizer;
 import com.example.campusblog.util.LocalCache;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,16 +31,19 @@ public class CommentController {
     private final NotificationService notificationService;
     private final BehaviorService behaviorService;
     private final LocalCache localCache;
+    private final AuthService authService;
 
     public CommentController(CommentService commentService, ArticleService articleService,
                              UserMapper userMapper, NotificationService notificationService,
-                             BehaviorService behaviorService, LocalCache localCache) {
+                             BehaviorService behaviorService, LocalCache localCache,
+                             AuthService authService) {
         this.commentService = commentService;
         this.articleService = articleService;
         this.userMapper = userMapper;
         this.notificationService = notificationService;
         this.behaviorService = behaviorService;
         this.localCache = localCache;
+        this.authService = authService;
     }
 
     @GetMapping("/article/{articleId}")
@@ -52,9 +57,34 @@ public class CommentController {
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> create(@RequestBody Comment comment) {
+    public ResponseEntity<Map<String, Object>> create(@RequestBody Comment comment,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
+        // 评论者取自登录态（v2.6.0）：忽略请求体 userId，防冒充他人评论
+        User current = authService.currentUser(request);
+        if (current == null) {
+            result.put("success", false);
+            result.put("message", "请先登录后再评论");
+            return ResponseEntity.ok(result);
+        }
+        if (comment.getArticleId() == null
+                || articleService.getById(comment.getArticleId()) == null) {
+            result.put("success", false);
+            result.put("message", "文章不存在");
+            return ResponseEntity.ok(result);
+        }
+        comment.setId(null);
+        comment.setUserId(current.getId());
         comment.setParentId(comment.getParentId() == null ? 0L : comment.getParentId());
+        // 父评论必须属于同一篇文章，防跨文章挂载回复伪造通知
+        if (comment.getParentId() > 0) {
+            Comment parent = commentService.getById(comment.getParentId());
+            if (parent == null || !comment.getArticleId().equals(parent.getArticleId())) {
+                result.put("success", false);
+                result.put("message", "被回复的评论不存在");
+                return ResponseEntity.ok(result);
+            }
+        }
         comment.setStatus(1);
         // 评论纯文本入库（v2.5.0 防存储型 XSS，前端亦按文本渲染）
         comment.setContent(HtmlSanitizer.stripTags(comment.getContent()));
@@ -86,8 +116,27 @@ public class CommentController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
+        Comment existing = commentService.getById(id);
+        if (existing == null) {
+            result.put("success", false);
+            result.put("message", "评论不存在");
+            return ResponseEntity.ok(result);
+        }
+        // 资源级权限（v2.6.0）：仅评论作者本人或管理员可删除
+        User current = authService.currentUser(request);
+        if (current == null) {
+            result.put("success", false);
+            result.put("message", "请先登录后再删除评论");
+            return ResponseEntity.ok(result);
+        }
+        if (!authService.isOwnerOrAdmin(current, existing.getUserId())) {
+            result.put("success", false);
+            result.put("message", "无权限：只能删除自己的评论");
+            return ResponseEntity.ok(result);
+        }
 
         boolean success = commentService.removeById(id);
         if (success) {

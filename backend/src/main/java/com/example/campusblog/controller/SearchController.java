@@ -6,6 +6,8 @@ import com.example.campusblog.entity.Video;
 import com.example.campusblog.mapper.ArticleMapper;
 import com.example.campusblog.mapper.VideoMapper;
 import com.example.campusblog.service.ArticleService;
+import com.example.campusblog.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.VideoService;
 import com.example.campusblog.util.LocalCache;
@@ -56,11 +58,12 @@ public class SearchController {
     private final BehaviorService behaviorService;
     private final JdbcTemplate jdbcTemplate;
     private final LocalCache localCache;
+    private final AuthService authService;
 
     public SearchController(ArticleMapper articleMapper, VideoMapper videoMapper,
                             ArticleService articleService, VideoService videoService,
                             BehaviorService behaviorService, JdbcTemplate jdbcTemplate,
-                            LocalCache localCache) {
+                            LocalCache localCache, AuthService authService) {
         this.articleMapper = articleMapper;
         this.videoMapper = videoMapper;
         this.articleService = articleService;
@@ -68,6 +71,7 @@ public class SearchController {
         this.behaviorService = behaviorService;
         this.jdbcTemplate = jdbcTemplate;
         this.localCache = localCache;
+        this.authService = authService;
     }
 
     /** 一篇待打分文档：加权词频 + 文档长度（加权词数）+ 拼音匹配文本 */
@@ -84,7 +88,10 @@ public class SearchController {
             @RequestParam(defaultValue = "all") String type,
             @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            HttpServletRequest request) {
+        // 个性化状态与搜索行为只认登录态（v2.6.0），忽略参数 userId 防伪造他人行为
+        userId = authService.currentUserId(request);
         // 公共结果缓存 45s（v2.5.0）：无 userId 个性化时命中缓存，避免全量 BM25 重算；
         // 搜索日志/行为仍每次记录。文章/视频写操作会失效 NS_SEARCH。
         if (userId == null) {

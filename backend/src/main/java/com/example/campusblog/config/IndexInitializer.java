@@ -33,6 +33,11 @@ import java.util.Locale;
  * search_logs(keyword,created_at) 热门搜索聚合、
  * article_tags(tag_id) / video_tags(tag_id) 标签反查（唯一键是 (x_id,tag_id) 帮不上 tag_id 前缀查询）、
  * follows(follow_id) 粉丝列表（唯一键是 (user_id,follow_id)，follow_id 非前缀）。
+ *
+ * <p>v2.6.0 追加唯一约束保障：点赞/收藏/关注/标签关联表在 schema.sql 新建时
+ * 已带唯一键，但老库若表先于唯一键存在（CREATE TABLE IF NOT EXISTS 不会补），
+ * 重复点赞就可能落重复行。故启动时逐表检查「是否存在覆盖目标列的唯一索引」，
+ * 不存在则先去重（同组保留最小 id）再建唯一索引；全程幂等，失败只记日志。
  */
 @Component
 public class IndexInitializer implements ApplicationRunner {
@@ -41,6 +46,20 @@ public class IndexInitializer implements ApplicationRunner {
 
     private record IndexDef(String name, String table, String columns) {
     }
+
+    /** 唯一约束定义：columns 为有序列名列表（去重与判重都按此列组） */
+    private record UniqueDef(String name, String table, List<String> columns) {
+    }
+
+    private static final List<UniqueDef> UNIQUES = List.of(
+            new UniqueDef("uk_user_article_like", "article_likes", List.of("user_id", "article_id")),
+            new UniqueDef("uk_user_article_favorite", "article_favorites", List.of("user_id", "article_id")),
+            new UniqueDef("uk_user_video_like", "video_likes", List.of("user_id", "video_id")),
+            new UniqueDef("uk_user_video_favorite", "video_favorites", List.of("user_id", "video_id")),
+            new UniqueDef("uk_user_follow", "follows", List.of("user_id", "follow_id")),
+            new UniqueDef("uk_article_tag", "article_tags", List.of("article_id", "tag_id")),
+            new UniqueDef("uk_video_tag", "video_tags", List.of("video_id", "tag_id"))
+    );
 
     private static final List<IndexDef> INDEXES = List.of(
             new IndexDef("idx_articles_status_created", "articles", "status, created_at"),
@@ -95,6 +114,78 @@ public class IndexInitializer implements ApplicationRunner {
         }
         log.info("IndexInitializer 完成：新建 {}，已存在 {}，失败 {}（共 {}）",
                 created, existed, failed, INDEXES.size());
+        ensureUniqueConstraints(product);
+    }
+
+    /** 幂等补齐点赞/收藏/关注等关系表的唯一约束（v2.6.0） */
+    private void ensureUniqueConstraints(String product) {
+        int created = 0;
+        int existed = 0;
+        int failed = 0;
+        for (UniqueDef def : UNIQUES) {
+            try {
+                if (uniqueIndexExists(product, def)) {
+                    existed++;
+                    continue;
+                }
+                int removed = deduplicate(product, def);
+                if (removed > 0) {
+                    log.warn("IndexInitializer 建唯一索引 {} 前去重 {} 行（{}）",
+                            def.name(), removed, def.table());
+                }
+                jdbcTemplate.execute("CREATE UNIQUE INDEX " + def.name()
+                        + " ON " + def.table() + " (" + String.join(", ", def.columns()) + ")");
+                created++;
+                log.info("IndexInitializer 已创建唯一索引 {} ON {} ({})",
+                        def.name(), def.table(), String.join(", ", def.columns()));
+            } catch (Exception e) {
+                if (isAlreadyExists(e)) {
+                    existed++;
+                } else {
+                    failed++;
+                    log.warn("IndexInitializer 创建唯一索引 {} 失败（不影响启动）: {}",
+                            def.name(), e.toString());
+                }
+            }
+        }
+        log.info("IndexInitializer 唯一约束完成：新建 {}，已存在 {}，失败 {}（共 {}）",
+                created, existed, failed, UNIQUES.size());
+    }
+
+    /** 是否已有覆盖目标列组（同序）的唯一索引，名字不同也算已有，避免重复建 */
+    private boolean uniqueIndexExists(String product, UniqueDef def) {
+        if (product.contains("mysql") || product.contains("mariadb")) {
+            // 按索引聚合列序，与目标列组逐字比较（non_unique=0 即唯一索引）
+            List<String> indexColumns = jdbcTemplate.queryForList(
+                    "SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) "
+                            + "FROM information_schema.statistics "
+                            + "WHERE table_schema = DATABASE() AND table_name = ? AND non_unique = 0 "
+                            + "GROUP BY index_name",
+                    String.class, def.table());
+            String target = String.join(",", def.columns());
+            return indexColumns.stream().anyMatch(target::equalsIgnoreCase);
+        }
+        // H2/未知方言：按索引名判断（冒烟测试够用）
+        return indexExists(product, new IndexDef(def.name(), def.table(),
+                String.join(", ", def.columns())));
+    }
+
+    /** 去重：同列组只保留最小 id 的一行，返回删除行数 */
+    private int deduplicate(String product, UniqueDef def) {
+        String cols = String.join(", ", def.columns());
+        if (product.contains("mysql") || product.contains("mariadb")) {
+            String joinOn = def.columns().stream()
+                    .map(c -> "dup." + c + " = keep." + c)
+                    .collect(java.util.stream.Collectors.joining(" AND "));
+            return jdbcTemplate.update(
+                    "DELETE dup FROM " + def.table() + " dup "
+                            + "JOIN " + def.table() + " keep ON " + joinOn
+                            + " AND dup.id > keep.id");
+        }
+        // H2 通用写法：删除 id 不在每组最小 id 集合中的行
+        return jdbcTemplate.update(
+                "DELETE FROM " + def.table() + " WHERE id NOT IN "
+                        + "(SELECT MIN(id) FROM " + def.table() + " GROUP BY " + cols + ")");
     }
 
     private String databaseProduct() {

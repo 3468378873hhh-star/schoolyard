@@ -1,6 +1,6 @@
 {
   "name": "campus-blog-frontend",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,8 @@
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.0.4",
     "typescript": "^5.9.3",
+    "unplugin-auto-import": "0.17.5",
+    "unplugin-vue-components": "0.26.0",
     "vite": "^5.1.4",
     "vue-tsc": "^2.2.12"
   }

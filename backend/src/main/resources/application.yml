@@ -45,3 +45,12 @@ app:
     write-per-minute: ${RATE_LIMIT_WRITE_PER_MINUTE:30}
     read-per-minute: ${RATE_LIMIT_READ_PER_MINUTE:300}
     stream-per-minute: ${RATE_LIMIT_STREAM_PER_MINUTE:600}
+
+  # 登录态令牌签名密钥（v2.6.0）：优先 APP_AUTH_SECRET，未配置回退 DB_PASSWORD，
+  # 两者皆无则随机生成（重启后需重新登录）。生产环境建议单独设置 APP_AUTH_SECRET。
+  auth:
+    secret: ${APP_AUTH_SECRET:${DB_PASSWORD:}}
+  # 视频流代理域名白名单追加项（v2.6.0）：逗号分隔，*.example.com 含子域名；
+  # 默认已含种子视频源域名，用户自发布外站直链需管理员在此追加可信域名后重启。
+  video-proxy:
+    allowed-hosts: ${VIDEO_PROXY_ALLOWED_HOSTS:}

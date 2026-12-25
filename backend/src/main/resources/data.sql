@@ -140,7 +140,7 @@ UPDATE notifications n JOIN articles dup ON n.target_type = 'article' AND n.targ
 UPDATE behavior_events b JOIN articles dup ON b.target_type = 'article' AND b.target_id = dup.id JOIN (SELECT title, MIN(id) AS keep_id FROM articles WHERE title IN ('我的大学生活', 'Vue3学习笔记', 'Java后端开发入门') GROUP BY title) k ON k.title = dup.title AND dup.id <> k.keep_id SET b.target_id = k.keep_id;
 DELETE dup FROM articles dup JOIN (SELECT title, MIN(id) AS keep_id FROM articles WHERE title IN ('我的大学生活', 'Vue3学习笔记', 'Java后端开发入门') GROUP BY title) k ON k.title = dup.title AND dup.id <> k.keep_id;
 
--- 新增种子用户（密码与现有种子相同哈希，即 123456；INSERT IGNORE 幂等）
+-- 新增种子用户（INSERT IGNORE 幂等）
 INSERT IGNORE INTO users (username, password, email, nickname, role, status) VALUES
 ('wangqiang', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'wangqiang@example.com', '王强', 0, 1),
 ('chenjing', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'chenjing@example.com', '陈静', 0, 1),

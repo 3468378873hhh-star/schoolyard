@@ -1,6 +1,6 @@
 <template>
   <div class="article-detail">
-    <div class="reading-progress" :style="{ width: readingProgress + '%' }"></div>
+    <div class="reading-progress" role="progressbar" aria-label="阅读进度" :aria-valuenow="Math.round(readingProgress)" aria-valuemin="0" aria-valuemax="100" :style="{ width: readingProgress + '%' }"></div>
 
     <div v-if="loading" class="skeleton-list" aria-label="文章加载中">
       <div class="skeleton-card">
@@ -23,6 +23,14 @@
     </div>
 
     <template v-else>
+      <!-- 阅读位置恢复提示（v2.6.0）：上次读得较深时出现，可恢复或关闭 -->
+      <div v-if="restoreY" class="restore-banner" role="status">
+        <span>📖 你上次读到这里附近，要回到上次阅读位置吗？</span>
+        <span class="restore-actions">
+          <button class="btn-primary small" @click="restorePosition">回到上次阅读位置</button>
+          <button class="btn-tonal small" @click="restoreY = 0">关闭</button>
+        </span>
+      </div>
       <div class="article-content">
         <h1 class="article-title">{{ article.title }}</h1>
 
@@ -53,6 +61,7 @@
           <span>❤ {{ formatCount(likeCount) }}</span>
           <span>⭐ {{ formatCount(favoriteCount) }}</span>
           <span>💬 {{ article.commentCount != null ? formatCount(article.commentCount) : commentsLoading ? '—' : formatCount(comments.length) }}</span>
+          <span class="reading-time">📖 约 {{ readingMinutes }} 分钟 · {{ wordCount }} 字</span>
         </div>
 
         <div v-if="article.coverImage && !coverFailed" class="article-cover">
@@ -81,7 +90,25 @@
           </div>
         </section>
 
-        <div class="article-body" v-html="safeContent"></div>
+        <!-- 文章目录（v2.6.0）：由正文 h2/h3 生成，移动端默认收起不遮挡正文 -->
+        <nav v-if="toc.length" class="article-toc" aria-label="文章目录">
+          <button class="toc-head" :aria-expanded="tocOpen" @click="tocOpen = !tocOpen">
+            <span>🧭 文章目录</span>
+            <span class="toc-count">{{ toc.length }} 节</span>
+            <span class="toc-arrow" :class="{ open: tocOpen }">▾</span>
+          </button>
+          <ol v-show="tocOpen" class="toc-list">
+            <li v-for="item in toc" :key="item.id" :class="{ 'toc-h3': item.level === 3 }">
+              <a
+                :href="`#${item.id}`"
+                :class="{ active: activeTocId === item.id }"
+                @click.prevent="scrollToHeading(item.id)"
+              >{{ item.text }}</a>
+            </li>
+          </ol>
+        </nav>
+
+        <div ref="bodyRef" class="article-body" v-html="safeContent"></div>
 
         <div class="article-actions">
           <button class="action-btn like-btn" :class="{ active: liked }" @click="toggleLike">
@@ -178,9 +205,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+// ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import UserAvatar from '../components/UserAvatar.vue'
 import CommentItem from '../components/CommentItem.vue'
 import ArticleCard from '../components/ArticleCard.vue'
@@ -222,6 +249,13 @@ const relatedArticles = ref([])
 const relatedLoading = ref(true)
 const commentSubmitting = ref(false)
 const coverFailed = ref(false)
+// v2.6.0 阅读体验：目录 / 阅读时间 / 位置恢复
+const bodyRef = ref(null)
+const toc = ref([])
+const tocOpen = ref(typeof window !== 'undefined' && window.innerWidth > 768)
+const activeTocId = ref('')
+const restoreY = ref(0)
+let savePosTimer = 0
 
 const categoryName = computed(() =>
   categories.value.find((c) => c.id === article.value?.categoryId)?.name || ''
@@ -233,7 +267,87 @@ const commentTree = computed(() => buildCommentTree(comments.value))
 // 正文渲染前白名单净化（覆盖存量数据，防存储型 XSS）
 const safeContent = computed(() => sanitizeHtml(article.value?.content || ''))
 const getCategoryName = (categoryId) =>
-  categories.value.find((c) => c.id === categoryId)?.name || '' 
+  categories.value.find((c) => c.id === categoryId)?.name || ''
+
+// 预计阅读时间：中文字符数 / 400 字每分钟，至少 1 分钟
+const plainText = computed(() =>
+  (article.value?.content || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ')
+)
+const wordCount = computed(() => (plainText.value.match(/[\u4e00-\u9fff]/g) || []).length)
+const readingMinutes = computed(() => Math.max(1, Math.ceil(wordCount.value / 400)))
+
+// 正文渲染后：生成目录锚点 + 给代码块加复制按钮
+const enhanceBody = async () => {
+  await nextTick()
+  const root = bodyRef.value
+  toc.value = []
+  activeTocId.value = ''
+  if (!root) return
+  const headings = root.querySelectorAll('h2, h3')
+  toc.value = Array.from(headings)
+    .map((el, i) => {
+      const text = (el.textContent || '').trim()
+      if (!text) return null
+      if (!el.id) el.id = `article-heading-${i}`
+      el.classList.add('article-heading-anchor')
+      return { id: el.id, text, level: el.tagName === 'H3' ? 3 : 2 }
+    })
+    .filter(Boolean)
+  root.querySelectorAll('pre').forEach((pre) => {
+    if (pre.querySelector('.code-copy-btn')) return
+    pre.classList.add('code-block')
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'code-copy-btn'
+    btn.textContent = '复制'
+    btn.setAttribute('aria-label', '复制代码')
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? ''
+      const ok = await copyToClipboard(code.replace(/复制$/, '').trimEnd())
+      btn.textContent = ok ? '已复制 ✓' : '复制失败'
+      window.setTimeout(() => { btn.textContent = '复制' }, 1600)
+    })
+    pre.appendChild(btn)
+  })
+  updateReadingProgress()
+}
+
+const scrollToHeading = (id) => {
+  const el = document.getElementById(id)
+  if (!el) return
+  const top = el.getBoundingClientRect().top + window.scrollY - 90
+  window.scrollTo({ top, behavior: 'smooth' })
+  activeTocId.value = id
+  if (window.innerWidth <= 768) tocOpen.value = false
+}
+
+// 阅读位置：localStorage 按文章 id 存滚动位置
+const posKey = (id) => `campus-blog-reading-pos:${id}`
+const savePosition = () => {
+  const id = article.value?.id ?? route.params.id
+  if (!id) return
+  try {
+    if (window.scrollY > 600) {
+      localStorage.setItem(posKey(id), JSON.stringify({ y: Math.round(window.scrollY), at: Date.now() }))
+    } else {
+      localStorage.removeItem(posKey(id))
+    }
+  } catch { /* 隐私模式等场景忽略 */ }
+}
+const checkRestore = (id) => {
+  restoreY.value = 0
+  try {
+    const raw = localStorage.getItem(posKey(id))
+    if (!raw) return
+    const { y } = JSON.parse(raw)
+    // 位置较深（超过一屏半）才提示，避免打扰
+    if (y > Math.max(800, window.innerHeight * 1.5)) restoreY.value = y
+  } catch { /* 忽略损坏数据 */ }
+}
+const restorePosition = () => {
+  window.scrollTo({ top: restoreY.value, behavior: 'smooth' })
+  restoreY.value = 0
+}
 
 const percent = (value) => {
   const total = sentimentData.value?.total || 0
@@ -267,6 +381,8 @@ const loadArticle = async (id) => {
     loading.value = false
   }
   if (article.value) {
+    enhanceBody()
+    checkRestore(id)
     loadState(id)
     loadSummary(id)
     loadSentiment(id)
@@ -361,6 +477,20 @@ const updateReadingProgress = () => {
   readingProgress.value = scrollable > 0
     ? Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100))
     : 0
+  // 目录滚动高亮：取最后一个已越过视口上方的标题
+  if (toc.value.length) {
+    let currentId = ''
+    for (const item of toc.value) {
+      const el = document.getElementById(item.id)
+      if (el && el.getBoundingClientRect().top <= 140) currentId = item.id
+      else break
+    }
+    activeTocId.value = currentId
+  }
+  // 节流保存阅读位置
+  if (!savePosTimer) {
+    savePosTimer = window.setTimeout(() => { savePosTimer = 0; savePosition() }, 500)
+  }
 }
 
 onMounted(() => {
@@ -372,6 +502,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('scroll', updateReadingProgress)
+  if (savePosTimer) window.clearTimeout(savePosTimer)
+  savePosition()
 })
 
 watch(() => route.params.id, (id) => {
@@ -380,6 +512,8 @@ watch(() => route.params.id, (id) => {
     liked.value = false
     favorited.value = false
     following.value = false
+    restoreY.value = 0
+    toc.value = []
     loadArticle(id)
   }
 })
@@ -859,6 +993,72 @@ html.dark .favorite-btn.active {
   display: grid;
   gap: 16px;
 }
+.restore-banner {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap;
+  padding: 14px 18px; margin-bottom: 18px;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  font-size: 14px; font-weight: 600;
+  box-shadow: var(--md-shadow-1);
+  animation: card-in var(--md-motion) var(--md-ease-out) both;
+}
+.restore-actions { display: inline-flex; gap: 10px; flex-wrap: wrap; }
+.reading-time { font-weight: 700; color: var(--md-primary); }
+.article-toc {
+  margin: 0 auto 26px;
+  max-width: 72ch;
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
+  border-radius: var(--md-radius-lg);
+  background: var(--md-surface-container);
+  overflow: hidden;
+}
+.toc-head {
+  width: 100%;
+  display: flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 12px 18px;
+  border: none; background: transparent; cursor: pointer;
+  font-family: inherit; font-size: 15px; font-weight: 800;
+  color: var(--md-on-surface); text-align: left;
+}
+.toc-count { font-size: 12px; font-weight: 600; color: var(--md-on-surface-variant); }
+.toc-arrow { margin-left: auto; transition: transform var(--md-motion-fast); color: var(--md-on-surface-variant); }
+.toc-arrow.open { transform: rotate(180deg); }
+.toc-list { list-style: none; padding: 4px 12px 14px; display: grid; gap: 2px; }
+.toc-list a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: var(--md-radius-sm);
+  border-left: 3px solid transparent;
+  color: var(--md-on-surface-variant);
+  text-decoration: none;
+  font-size: 14px; line-height: 1.5;
+  transition: background-color var(--md-motion-fast), color var(--md-motion-fast), border-color var(--md-motion-fast);
+}
+.toc-list .toc-h3 a { padding-left: 30px; font-size: 13.5px; }
+.toc-list a:hover { background: var(--md-state-hover); color: var(--md-on-surface); }
+.toc-list a.active {
+  background: color-mix(in srgb, var(--md-primary) 12%, transparent);
+  border-left-color: var(--md-primary);
+  color: var(--md-primary);
+  font-weight: 700;
+}
+.article-body :deep(.article-heading-anchor) { scroll-margin-top: 90px; }
+.article-body :deep(pre.code-block) { position: relative; padding-top: 44px; }
+.article-body :deep(.code-copy-btn) {
+  position: absolute; top: 10px; right: 12px;
+  min-height: 30px; padding: 4px 14px;
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 70%, transparent);
+  border-radius: var(--md-radius-full);
+  background: var(--md-glass-strong);
+  color: var(--md-on-surface-variant);
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  cursor: pointer;
+  transition: color var(--md-motion-fast), transform var(--md-motion-fast);
+}
+.article-body :deep(.code-copy-btn:hover) { color: var(--md-primary); }
+.article-body :deep(.code-copy-btn:active) { transform: scale(0.95); }
 @media (max-width: 640px) {
   .article-content,
   .comments-section {

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.campusblog.entity.Tag;
+import com.example.campusblog.entity.User;
 import com.example.campusblog.entity.Video;
 import com.example.campusblog.entity.VideoComment;
 import com.example.campusblog.mapper.FollowMapper;
@@ -12,6 +13,7 @@ import com.example.campusblog.mapper.TagMapper;
 import com.example.campusblog.mapper.UserMapper;
 import com.example.campusblog.mapper.VideoCommentMapper;
 import com.example.campusblog.mapper.VideoMapper;
+import com.example.campusblog.service.AuthService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.NotificationService;
 import com.example.campusblog.service.SocialService;
@@ -39,7 +41,8 @@ import java.util.stream.Collectors;
 
 /**
  * 视频接口（v2.0.0 新增）：列表/详情/发布/点赞/收藏/分享/相关推荐/评论/作者频道视频。
- * 无 token 鉴权，userId 由前端以 query/body 传入（与现有接口风格一致）。
+ * v2.6.0 起写操作与个性化状态一律以登录态（Cookie 令牌）为准，
+ * 请求体/参数中的 userId、authorId 不再采信，防冒充他人。
  */
 @RestController
 @RequestMapping("/api/video")
@@ -57,13 +60,15 @@ public class VideoController {
     private final BehaviorService behaviorService;
     private final JdbcTemplate jdbcTemplate;
     private final LocalCache localCache;
+    private final AuthService authService;
 
     public VideoController(VideoMapper videoMapper, VideoCommentMapper videoCommentMapper,
                            TagMapper tagMapper, UserMapper userMapper, FollowMapper followMapper,
                            VideoService videoService, VideoStreamService videoStreamService,
                            SocialService socialService,
                            NotificationService notificationService, BehaviorService behaviorService,
-                           JdbcTemplate jdbcTemplate, LocalCache localCache) {
+                           JdbcTemplate jdbcTemplate, LocalCache localCache,
+                           AuthService authService) {
         this.videoMapper = videoMapper;
         this.videoCommentMapper = videoCommentMapper;
         this.tagMapper = tagMapper;
@@ -76,6 +81,7 @@ public class VideoController {
         this.behaviorService = behaviorService;
         this.jdbcTemplate = jdbcTemplate;
         this.localCache = localCache;
+        this.authService = authService;
     }
 
     /** 视频写操作后失效：热门列表 + 相关推荐（计数/排序都会变） */
@@ -94,12 +100,15 @@ public class VideoController {
             @RequestParam(required = false) Long authorId,
             @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "12") long size) {
+            @RequestParam(defaultValue = "12") long size,
+            HttpServletRequest request) {
+        // 点赞/收藏状态只按登录用户填充（v2.6.0），忽略参数 userId
+        final Long effectiveUserId = authService.currentUserId(request);
         // 本地缓存 60s（v2.2.0）：仅「热门第一页 + 无 userId 个性化 + 无关键词/标签/作者过滤」
         // 的公共结果入缓存；带 userId 时含 liked/favorited，绝不缓存。
         // v2.5.0 扩展：latest/hot/likes 前 3 页公共结果均可缓存（写操作失效）
         boolean cacheable = ("hot".equals(sort) || "latest".equals(sort) || "likes".equals(sort))
-                && page >= 1 && page <= 3 && userId == null
+                && page >= 1 && page <= 3 && effectiveUserId == null
                 && authorId == null && size >= 1 && size <= 50
                 && (keyword == null || keyword.isBlank())
                 && (tag == null || tag.isBlank());
@@ -108,11 +117,11 @@ public class VideoController {
                     + Boolean.TRUE.equals(shortOnly) + "&page=" + page + "&size=" + size;
             Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_VIDEO_HOT, key, 60,
                     new TypeReference<Map<String, Object>>() {
-                    }, () -> doList(categoryId, tag, keyword, shortOnly, sort, authorId, userId, page, size));
+                    }, () -> doList(categoryId, tag, keyword, shortOnly, sort, authorId, effectiveUserId, page, size));
             return ResponseEntity.ok(cached);
         }
         return ResponseEntity.ok(
-                doList(categoryId, tag, keyword, shortOnly, sort, authorId, userId, page, size));
+                doList(categoryId, tag, keyword, shortOnly, sort, authorId, effectiveUserId, page, size));
     }
 
     private Map<String, Object> doList(Long categoryId, String tag, String keyword, Boolean shortOnly,
@@ -161,7 +170,9 @@ public class VideoController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Map<String, Object>> detail(@PathVariable Long id,
-                                                      @RequestParam(required = false) Long userId) {
+                                                      @RequestParam(required = false) Long userId,
+                                                      HttpServletRequest request) {
+        userId = authService.currentUserId(request);
         // 原子自增浏览量
         int updated = videoMapper.update(null, new LambdaUpdateWrapper<Video>()
                 .eq(Video::getId, id)
@@ -196,7 +207,8 @@ public class VideoController {
             return;
         }
         videoStreamService.proxy(video, request.getHeader("Range"), request.getHeader("If-Range"),
-                "HEAD".equalsIgnoreCase(request.getMethod()), response);
+                "HEAD".equalsIgnoreCase(request.getMethod()),
+                com.example.campusblog.service.LoginAttemptService.clientIp(request), response);
     }
 
     private void sendStreamError(HttpServletResponse response, int status, String message)
@@ -207,15 +219,18 @@ public class VideoController {
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> create(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<Map<String, Object>> create(@RequestBody Map<String, Object> body,
+                                                      HttpServletRequest request) {
         String title = Responses.stringValue(body, "title");
         String url = Responses.stringValue(body, "url");
-        Long authorId = Responses.longValue(body, "authorId");
+        // 作者取自登录态（v2.6.0）：忽略请求体 authorId，防伪造作者发布
+        User current = authService.currentUser(request);
+        if (current == null) {
+            return Responses.fail("请先登录后再发布视频");
+        }
+        Long authorId = current.getId();
         if (title == null || title.isBlank()) {
             return Responses.fail("视频标题不能为空");
-        }
-        if (authorId == null) {
-            return Responses.fail("请先登录后再发布视频");
         }
         VideoService.ParsedUrl parsed;
         try {
@@ -281,22 +296,18 @@ public class VideoController {
 
     @PostMapping("/{id}/like")
     public ResponseEntity<Map<String, Object>> like(@PathVariable Long id,
-                                                    @RequestBody(required = false) Map<String, Object> body) {
+                                                    @RequestBody(required = false) Map<String, Object> body,
+                                                    HttpServletRequest request) {
         Video video = videoMapper.selectById(id);
         if (video == null) {
             return Responses.fail("视频不存在");
         }
-        Long userId = Responses.longValue(body, "userId");
-        if (userId == null) {
-            // 兼容旧式无 userId 点赞：原子 +1
-            videoMapper.update(null, new LambdaUpdateWrapper<Video>()
-                    .eq(Video::getId, id)
-                    .setSql("like_count = COALESCE(like_count, 0) + 1"));
-            invalidateVideoCaches();
-            Video fresh = videoMapper.selectById(id);
-            return Responses.ok(Map.of("liked", true,
-                    "likeCount", fresh.getLikeCount() == null ? 0 : fresh.getLikeCount()));
+        // 点赞用户取自登录态（v2.6.0）；旧版匿名 +1 已移除，防刷计数
+        User current = authService.currentUser(request);
+        if (current == null) {
+            return Responses.fail("请先登录后再点赞");
         }
+        Long userId = current.getId();
         boolean liked = socialService.toggle("video_likes", "video_id", userId, id);
         videoMapper.update(null, new LambdaUpdateWrapper<Video>()
                 .eq(Video::getId, id)
@@ -315,15 +326,17 @@ public class VideoController {
 
     @PostMapping("/{id}/favorite")
     public ResponseEntity<Map<String, Object>> favorite(@PathVariable Long id,
-                                                        @RequestBody(required = false) Map<String, Object> body) {
+                                                        @RequestBody(required = false) Map<String, Object> body,
+                                                        HttpServletRequest request) {
         Video video = videoMapper.selectById(id);
         if (video == null) {
             return Responses.fail("视频不存在");
         }
-        Long userId = Responses.longValue(body, "userId");
-        if (userId == null) {
+        User current = authService.currentUser(request);
+        if (current == null) {
             return Responses.fail("请先登录后再收藏");
         }
+        Long userId = current.getId();
         boolean favorited = socialService.toggle("video_favorites", "video_id", userId, id);
         videoMapper.update(null, new LambdaUpdateWrapper<Video>()
                 .eq(Video::getId, id)
@@ -342,7 +355,8 @@ public class VideoController {
 
     @PostMapping("/{id}/share")
     public ResponseEntity<Map<String, Object>> share(@PathVariable Long id,
-                                                     @RequestBody(required = false) Map<String, Object> body) {
+                                                     @RequestBody(required = false) Map<String, Object> body,
+                                                     HttpServletRequest request) {
         int updated = videoMapper.update(null, new LambdaUpdateWrapper<Video>()
                 .eq(Video::getId, id)
                 .setSql("share_count = COALESCE(share_count, 0) + 1"));
@@ -351,7 +365,8 @@ public class VideoController {
         }
         invalidateVideoCaches();
         Video fresh = videoMapper.selectById(id);
-        behaviorService.record(Responses.longValue(body, "userId"), "share", "video", id);
+        // 分享计数允许游客（有限流），行为只记登录用户本人（v2.6.0）
+        behaviorService.record(authService.currentUserId(request), "share", "video", id);
         return Responses.ok(Map.of("shareCount",
                 fresh.getShareCount() == null ? 0 : fresh.getShareCount()));
     }
@@ -443,20 +458,29 @@ public class VideoController {
 
     @PostMapping("/{id}/comments")
     public ResponseEntity<Map<String, Object>> createComment(@PathVariable Long id,
-                                                             @RequestBody Map<String, Object> body) {
+                                                             @RequestBody Map<String, Object> body,
+                                                             HttpServletRequest request) {
         Video video = videoMapper.selectById(id);
         if (video == null) {
             return Responses.fail("视频不存在");
         }
-        Long userId = Responses.longValue(body, "userId");
-        String content = Responses.stringValue(body, "content");
-        if (userId == null) {
+        // 评论者取自登录态（v2.6.0），忽略请求体 userId
+        User current = authService.currentUser(request);
+        if (current == null) {
             return Responses.fail("请先登录后再评论");
         }
+        Long userId = current.getId();
+        String content = Responses.stringValue(body, "content");
         if (content == null || content.isBlank()) {
             return Responses.fail("评论内容不能为空");
         }
         Long parentId = Responses.longValue(body, "parentId");
+        if (parentId != null && parentId > 0) {
+            VideoComment parent = videoCommentMapper.selectById(parentId);
+            if (parent == null || !id.equals(parent.getVideoId())) {
+                return Responses.fail("被回复的评论不存在");
+            }
+        }
         VideoComment comment = new VideoComment();
         comment.setVideoId(id);
         comment.setUserId(userId);
@@ -486,10 +510,19 @@ public class VideoController {
     }
 
     @DeleteMapping("/comment/{commentId}")
-    public ResponseEntity<Map<String, Object>> deleteComment(@PathVariable Long commentId) {
+    public ResponseEntity<Map<String, Object>> deleteComment(@PathVariable Long commentId,
+                                                             HttpServletRequest request) {
         VideoComment comment = videoCommentMapper.selectById(commentId);
         if (comment == null) {
             return Responses.fail("评论不存在");
+        }
+        // 资源级权限（v2.6.0）：仅评论作者本人或管理员可删除
+        User current = authService.currentUser(request);
+        if (current == null) {
+            return Responses.fail("请先登录后再删除评论");
+        }
+        if (!authService.isOwnerOrAdmin(current, comment.getUserId())) {
+            return Responses.fail("无权限：只能删除自己的评论");
         }
         videoCommentMapper.deleteById(commentId);
         videoMapper.update(null, new LambdaUpdateWrapper<Video>()
@@ -501,7 +534,9 @@ public class VideoController {
 
     @GetMapping("/author/{authorId}")
     public ResponseEntity<Map<String, Object>> authorVideos(@PathVariable Long authorId,
-                                                            @RequestParam(required = false) Long userId) {
+                                                            @RequestParam(required = false) Long userId,
+                                                            HttpServletRequest request) {
+        userId = authService.currentUserId(request);
         List<Video> videos = videoMapper.selectList(new LambdaQueryWrapper<Video>()
                 .eq(Video::getStatus, 1)
                 .eq(Video::getAuthorId, authorId)

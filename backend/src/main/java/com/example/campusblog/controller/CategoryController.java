@@ -1,7 +1,9 @@
 package com.example.campusblog.controller;
 
 import com.example.campusblog.entity.Category;
+import com.example.campusblog.service.AuthService;
 import com.example.campusblog.service.CategoryService;
+import jakarta.servlet.http.HttpServletRequest;
 import com.example.campusblog.util.LocalCache;
 import com.fasterxml.jackson.core.type.TypeReference;
 import org.springframework.http.ResponseEntity;
@@ -17,10 +19,18 @@ public class CategoryController {
 
     private final CategoryService categoryService;
     private final LocalCache localCache;
+    private final AuthService authService;
 
-    public CategoryController(CategoryService categoryService, LocalCache localCache) {
+    public CategoryController(CategoryService categoryService, LocalCache localCache,
+                              AuthService authService) {
         this.categoryService = categoryService;
         this.localCache = localCache;
+        this.authService = authService;
+    }
+
+    /** 分类增删改为管理操作（v2.6.0）：仅管理员 */
+    private boolean isAdmin(HttpServletRequest request) {
+        return authService.isAdmin(authService.currentUser(request));
     }
 
     /** 分类增删改后失效：分类列表 + 按分类筛选的文章/视频热点缓存 */
@@ -58,8 +68,15 @@ public class CategoryController {
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> create(@RequestBody Category category) {
+    public ResponseEntity<Map<String, Object>> create(@RequestBody Category category,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
+        if (!isAdmin(request)) {
+            result.put("success", false);
+            result.put("message", "无权限：仅管理员可管理分类");
+            return ResponseEntity.ok(result);
+        }
+        category.setId(null);
         boolean success = categoryService.save(category);
         if (success) {
             invalidateCaches();
@@ -70,8 +87,14 @@ public class CategoryController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> update(@PathVariable Long id, @RequestBody Category category) {
+    public ResponseEntity<Map<String, Object>> update(@PathVariable Long id, @RequestBody Category category,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
+        if (!isAdmin(request)) {
+            result.put("success", false);
+            result.put("message", "无权限：仅管理员可管理分类");
+            return ResponseEntity.ok(result);
+        }
         category.setId(id);
         
         boolean success = categoryService.updateById(category);
@@ -84,9 +107,15 @@ public class CategoryController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
-        
+        if (!isAdmin(request)) {
+            result.put("success", false);
+            result.put("message", "无权限：仅管理员可管理分类");
+            return ResponseEntity.ok(result);
+        }
+
         boolean success = categoryService.removeById(id);
         if (success) {
             invalidateCaches();

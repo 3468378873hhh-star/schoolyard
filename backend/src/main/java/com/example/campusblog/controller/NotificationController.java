@@ -8,7 +8,9 @@ import com.example.campusblog.entity.Notification;
 import com.example.campusblog.entity.User;
 import com.example.campusblog.mapper.NotificationMapper;
 import com.example.campusblog.mapper.UserMapper;
+import com.example.campusblog.service.AuthService;
 import com.example.campusblog.util.Responses;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,10 +32,13 @@ public class NotificationController {
 
     private final NotificationMapper notificationMapper;
     private final UserMapper userMapper;
+    private final AuthService authService;
 
-    public NotificationController(NotificationMapper notificationMapper, UserMapper userMapper) {
+    public NotificationController(NotificationMapper notificationMapper, UserMapper userMapper,
+                                  AuthService authService) {
         this.notificationMapper = notificationMapper;
         this.userMapper = userMapper;
+        this.authService = authService;
     }
 
     @GetMapping
@@ -41,9 +46,12 @@ public class NotificationController {
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) String type,
             @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
+            @RequestParam(defaultValue = "10") long size,
+            HttpServletRequest request) {
+        // 通知只能读自己的（v2.6.0）：以登录态为准，忽略参数 userId
+        userId = authService.currentUserId(request);
         if (userId == null) {
-            return Responses.fail(HttpStatus.BAD_REQUEST, "缺少参数 userId");
+            return Responses.fail("请先登录后查看通知");
         }
         LambdaQueryWrapper<Notification> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Notification::getUserId, userId);
@@ -68,9 +76,11 @@ public class NotificationController {
     }
 
     @GetMapping("/unread-count")
-    public ResponseEntity<Map<String, Object>> unreadCount(@RequestParam(required = false) Long userId) {
+    public ResponseEntity<Map<String, Object>> unreadCount(@RequestParam(required = false) Long userId,
+                                                           HttpServletRequest request) {
+        userId = authService.currentUserId(request);
         if (userId == null) {
-            return Responses.fail(HttpStatus.BAD_REQUEST, "缺少参数 userId");
+            return Responses.ok(Map.of("count", 0));
         }
         Long count = notificationMapper.selectCount(new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getUserId, userId)
@@ -80,10 +90,12 @@ public class NotificationController {
 
     /** 批量已读：body {userId, ids:[...]} 或 {userId, all:true} */
     @PostMapping("/read")
-    public ResponseEntity<Map<String, Object>> read(@RequestBody Map<String, Object> body) {
-        Long userId = Responses.longValue(body, "userId");
+    public ResponseEntity<Map<String, Object>> read(@RequestBody Map<String, Object> body,
+                                                    HttpServletRequest request) {
+        // 只能标记自己的通知已读（v2.6.0）：以登录态为准，忽略请求体 userId
+        Long userId = authService.currentUserId(request);
         if (userId == null) {
-            return Responses.fail(HttpStatus.BAD_REQUEST, "缺少参数 userId");
+            return Responses.fail("请先登录后再操作");
         }
         LambdaUpdateWrapper<Notification> wrapper = new LambdaUpdateWrapper<>();
         wrapper.eq(Notification::getUserId, userId)

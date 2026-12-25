@@ -87,12 +87,11 @@ CREATE TABLE IF NOT EXISTS follows (
     FOREIGN KEY (follow_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='关注表';
 
--- 测试账号密码均为 123456（BCrypt 哈希，与后端 BCryptPasswordEncoder 对应）
-INSERT INTO users (username, password, email, nickname, role, status) VALUES
+-- 种子账号（BCrypt 哈希）：INSERT IGNORE 幂等，已存在账号不覆盖，避免重跑脚本重置已修改的密码/角色
+INSERT IGNORE INTO users (username, password, email, nickname, role, status) VALUES
 ('admin', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'admin@example.com', '管理员', 1, 1),
 ('zhangwei', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'zhangwei@example.com', '张伟', 0, 1),
-('lili', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'lili@example.com', '李丽', 0, 1)
-ON DUPLICATE KEY UPDATE password=VALUES(password), email=VALUES(email), nickname=VALUES(nickname), role=VALUES(role), status=VALUES(status);
+('lili', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'lili@example.com', '李丽', 0, 1);
 
 INSERT IGNORE INTO categories (name, description, sort_order) VALUES
 ('校园生活', '记录校园里的点点滴滴', 1),
@@ -127,7 +126,7 @@ INSERT IGNORE INTO follows (user_id, follow_id) VALUES
 -- 以下丰富种子与 backend data.sql 同步（本脚本为旧版 7 表结构，无 videos/点赞/通知等表，
 -- 故不含去重转移与视频部分；全部语句幂等，可重复执行）
 -- ================= 丰富种子数据（文章/评论/标签/关注/视频，全部幂等） =================
--- 新增种子用户（密码与现有种子相同哈希，即 123456；INSERT IGNORE 幂等）
+-- 新增种子用户（INSERT IGNORE 幂等）
 INSERT IGNORE INTO users (username, password, email, nickname, role, status) VALUES
 ('wangqiang', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'wangqiang@example.com', '王强', 0, 1),
 ('chenjing', '$2a$10$dmhjCXPUTj7aMPIHhsGMbupKF/RrkDH3V3Tp/0Y1g0DxgFFzNa5ma', 'chenjing@example.com', '陈静', 0, 1),

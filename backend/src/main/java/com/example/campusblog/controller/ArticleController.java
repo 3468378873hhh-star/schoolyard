@@ -2,7 +2,9 @@ package com.example.campusblog.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.example.campusblog.entity.Article;
+import com.example.campusblog.entity.User;
 import com.example.campusblog.service.ArticleService;
+import com.example.campusblog.service.AuthService;
 import com.example.campusblog.service.BehaviorService;
 import com.example.campusblog.service.NotificationService;
 import com.example.campusblog.service.SocialService;
@@ -10,6 +12,7 @@ import com.example.campusblog.util.HtmlSanitizer;
 import com.example.campusblog.util.LocalCache;
 import com.example.campusblog.util.Responses;
 import com.fasterxml.jackson.core.type.TypeReference;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,16 +30,19 @@ public class ArticleController {
     private final BehaviorService behaviorService;
     private final LocalCache localCache;
     private final SearchController searchController;
+    private final AuthService authService;
 
     public ArticleController(ArticleService articleService, SocialService socialService,
                              NotificationService notificationService, BehaviorService behaviorService,
-                             LocalCache localCache, SearchController searchController) {
+                             LocalCache localCache, SearchController searchController,
+                             AuthService authService) {
         this.articleService = articleService;
         this.socialService = socialService;
         this.notificationService = notificationService;
         this.behaviorService = behaviorService;
         this.localCache = localCache;
         this.searchController = searchController;
+        this.authService = authService;
     }
 
     /** 文章写操作后失效相关公共缓存 */
@@ -99,26 +105,18 @@ public class ArticleController {
     }
 
     /**
-     * 点赞：body 带 userId 时切换点赞（记录 article_likes、通知作者）；
-     * 无 userId 时保持旧行为（原子 +1）。
+     * 点赞切换（v2.6.0）：必须登录，用户 id 取自登录态，忽略请求体 userId
+     * （防冒充他人点赞/刷计数）；旧版无 userId 的匿名 +1 已移除。
      */
     @PostMapping("/{id}/like")
     public ResponseEntity<Map<String, Object>> like(@PathVariable Long id,
-                                                    @RequestBody(required = false) Map<String, Object> body) {
-        Long userId = Responses.longValue(body, "userId");
-        if (userId == null) {
-            Map<String, Object> result = new HashMap<>();
-            int likeCount = articleService.like(id);
-            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
-            if (likeCount >= 0) {
-                result.put("success", true);
-                result.put("data", Map.of("id", id, "liked", true, "likeCount", likeCount));
-            } else {
-                result.put("success", false);
-                result.put("message", "文章不存在");
-            }
-            return ResponseEntity.ok(result);
+                                                    @RequestBody(required = false) Map<String, Object> body,
+                                                    HttpServletRequest request) {
+        User current = authService.currentUser(request);
+        if (current == null) {
+            return Responses.fail("请先登录后再点赞");
         }
+        Long userId = current.getId();
         Article article = articleService.getById(id);
         if (article == null) {
             return Responses.fail("文章不存在");
@@ -137,11 +135,14 @@ public class ArticleController {
     /** 收藏切换（v2.0.0）：通知作者，favoriteCount 查表计数 */
     @PostMapping("/{id}/favorite")
     public ResponseEntity<Map<String, Object>> favorite(@PathVariable Long id,
-                                                        @RequestBody(required = false) Map<String, Object> body) {
-        Long userId = Responses.longValue(body, "userId");
-        if (userId == null) {
+                                                        @RequestBody(required = false) Map<String, Object> body,
+                                                        HttpServletRequest request) {
+        // 收藏用户取自登录态（v2.6.0），忽略请求体 userId
+        User current = authService.currentUser(request);
+        if (current == null) {
             return Responses.fail("请先登录后再收藏");
         }
+        Long userId = current.getId();
         Article article = articleService.getById(id);
         if (article == null) {
             return Responses.fail("文章不存在");
@@ -159,7 +160,10 @@ public class ArticleController {
     /** 当前用户对文章的点赞/收藏状态（v2.0.0） */
     @GetMapping("/{id}/state")
     public ResponseEntity<Map<String, Object>> state(@PathVariable Long id,
-                                                     @RequestParam(required = false) Long userId) {
+                                                     @RequestParam(required = false) Long userId,
+                                                     HttpServletRequest request) {
+        // 点赞/收藏状态只查登录用户本人（v2.6.0），不按参数查他人状态
+        userId = authService.currentUserId(request);
         if (userId == null) {
             return Responses.ok(Map.of("liked", false, "favorited", false));
         }
@@ -170,7 +174,10 @@ public class ArticleController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id,
-                                                       @RequestParam(required = false) Long userId) {
+                                                       @RequestParam(required = false) Long userId,
+                                                       HttpServletRequest request) {
+        // 浏览行为只记登录用户本人（v2.6.0），防伪造他人行为污染推荐画像
+        userId = authService.currentUserId(request);
         Map<String, Object> result = new HashMap<>();
         Article article = articleService.findByIdWithView(id);
 
@@ -190,9 +197,22 @@ public class ArticleController {
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> create(@RequestBody Article article) {
+    public ResponseEntity<Map<String, Object>> create(@RequestBody Article article,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
+        // 作者取自登录态（v2.6.0）：忽略请求体 authorId，防伪造作者发文
+        User current = authService.currentUser(request);
+        if (current == null) {
+            result.put("success", false);
+            result.put("message", "请先登录后再发布文章");
+            return ResponseEntity.ok(result);
+        }
+        article.setId(null);
+        article.setAuthorId(current.getId());
         sanitizeArticle(article);
+        if (article.getStatus() == null) {
+            article.setStatus(1);
+        }
         article.setViewCount(0);
         article.setLikeCount(0);
         article.setCommentCount(0);
@@ -216,12 +236,39 @@ public class ArticleController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> update(@PathVariable Long id, @RequestBody Article article) {
+    public ResponseEntity<Map<String, Object>> update(@PathVariable Long id, @RequestBody Article article,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
-        article.setId(id);
+        Article existing = articleService.getById(id);
+        if (existing == null) {
+            result.put("success", false);
+            result.put("message", "文章不存在");
+            return ResponseEntity.ok(result);
+        }
+        // 资源级权限（v2.6.0）：仅作者本人或管理员可修改，防改 URL 越权改他人文章
+        User current = authService.currentUser(request);
+        if (current == null) {
+            result.put("success", false);
+            result.put("message", "请先登录后再修改文章");
+            return ResponseEntity.ok(result);
+        }
+        if (!authService.isOwnerOrAdmin(current, existing.getAuthorId())) {
+            result.put("success", false);
+            result.put("message", "无权限：只能修改自己的文章");
+            return ResponseEntity.ok(result);
+        }
         sanitizeArticle(article);
+        // 只允许改可编辑字段：作者与计数（浏览/点赞/评论）保持原值，防请求体篡改
+        existing.setTitle(article.getTitle());
+        existing.setContent(article.getContent());
+        existing.setSummary(article.getSummary());
+        existing.setCategoryId(article.getCategoryId());
+        existing.setCoverImage(article.getCoverImage());
+        if (article.getStatus() != null) {
+            existing.setStatus(article.getStatus());
+        }
 
-        boolean success = articleService.updateById(article);
+        boolean success = articleService.updateById(existing);
         if (success) {
             invalidateArticleCaches();
         }
@@ -231,8 +278,27 @@ public class ArticleController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
+        Article existing = articleService.getById(id);
+        if (existing == null) {
+            result.put("success", false);
+            result.put("message", "文章不存在");
+            return ResponseEntity.ok(result);
+        }
+        // 资源级权限（v2.6.0）：仅作者本人或管理员可删除
+        User current = authService.currentUser(request);
+        if (current == null) {
+            result.put("success", false);
+            result.put("message", "请先登录后再删除文章");
+            return ResponseEntity.ok(result);
+        }
+        if (!authService.isOwnerOrAdmin(current, existing.getAuthorId())) {
+            result.put("success", false);
+            result.put("message", "无权限：只能删除自己的文章");
+            return ResponseEntity.ok(result);
+        }
 
         boolean success = articleService.removeById(id);
         if (success) {
@@ -248,9 +314,10 @@ public class ArticleController {
      * 支持 BM25 相关性与拼音匹配，返回结构与旧版一致 {success, data:[文章]}，另附 total。
      */
     @GetMapping("/search")
-    public ResponseEntity<Map<String, Object>> search(@RequestParam String keyword) {
+    public ResponseEntity<Map<String, Object>> search(@RequestParam String keyword,
+                                                      HttpServletRequest request) {
         ResponseEntity<Map<String, Object>> unified = searchController.search(
-                keyword, null, null, "relevance", "article", null, 1, 50);
+                keyword, null, null, "relevance", "article", null, 1, 50, request);
         Map<String, Object> body = unified.getBody();
         Map<String, Object> result = new HashMap<>();
         result.put("success", true);

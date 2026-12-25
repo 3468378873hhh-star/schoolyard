@@ -1,8 +1,14 @@
 package com.example.campusblog.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.campusblog.dto.RegisterRequest;
 import com.example.campusblog.entity.User;
+import com.example.campusblog.service.AuthService;
+import com.example.campusblog.service.LoginAttemptService;
 import com.example.campusblog.service.UserService;
+import com.example.campusblog.util.Responses;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,14 +26,23 @@ public class UserController {
 
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
+    private final AuthService authService;
+    private final LoginAttemptService loginAttemptService;
 
-    public UserController(UserService userService, PasswordEncoder passwordEncoder) {
+    public UserController(UserService userService, PasswordEncoder passwordEncoder,
+                          AuthService authService, LoginAttemptService loginAttemptService) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
+        this.authService = authService;
+        this.loginAttemptService = loginAttemptService;
     }
 
+    /** 用户列表为管理接口（v2.6.0）：仅管理员可访问，普通/未登录用户返回无权限 */
     @GetMapping
-    public ResponseEntity<Map<String, Object>> list() {
+    public ResponseEntity<Map<String, Object>> list(HttpServletRequest request) {
+        if (!authService.isAdmin(authService.currentUser(request))) {
+            return Responses.fail("无权限：仅管理员可查看用户列表");
+        }
         Map<String, Object> result = new HashMap<>();
         List<User> users = userService.list();
         // 隐私（v2.5.0）：公开列表不暴露密码与邮箱（无 token 鉴权，无法区分本人/管理员）
@@ -37,22 +52,38 @@ public class UserController {
         return ResponseEntity.ok(result);
     }
     @PostMapping("/login")
-    public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> params) {
+    public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> params,
+                                                     HttpServletRequest request,
+                                                     HttpServletResponse response) {
         String username = params.get("username");
         String password = params.get("password");
-        
+
         Map<String, Object> result = new HashMap<>();
-        
-        User user = userService.login(username, password);
+
+        // 登录失败锁定（v2.6.0）：同一账号+IP 连续失败 5 次锁定 15 分钟
+        long lockedSeconds = loginAttemptService.lockedRemainingSeconds(username, request);
+        if (lockedSeconds > 0) {
+            result.put("success", false);
+            result.put("message", "登录失败次数过多，请 " + ((lockedSeconds + 59) / 60)
+                    + " 分钟后再试");
+            return ResponseEntity.ok(result);
+        }
+
+        User user = (username == null || password == null)
+                ? null : userService.login(username, password);
         if (user != null) {
+            loginAttemptService.recordSuccess(username, request);
+            // 下发登录态 Cookie（v2.6.0）：后续写操作以此为准，不再信任请求体 userId
+            authService.writeAuthCookie(request, response, user.getId());
             result.put("success", true);
             result.put("message", "登录成功");
             result.put("data", user);
         } else {
+            loginAttemptService.recordFailure(username, request);
             result.put("success", false);
             result.put("message", "用户名或密码错误");
         }
-        
+
         return ResponseEntity.ok(result);
     }
 
@@ -79,11 +110,15 @@ public class UserController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody RegisterRequest request,
+                                                        HttpServletRequest httpRequest,
+                                                        HttpServletResponse response) {
         Map<String, Object> result = new HashMap<>();
         
         try {
             User user = userService.register(request);
+            // 注册即登录：下发登录态 Cookie（v2.6.0）
+            authService.writeAuthCookie(httpRequest, response, user.getId());
             result.put("success", true);
             result.put("message", "注册成功");
             result.put("data", user);
@@ -95,36 +130,80 @@ public class UserController {
         return ResponseEntity.ok(result);
     }
 
+    /**
+     * 重置密码（v2.6.0 收紧）：此前任何人无需登录即可重置任意账号密码（含管理员）。
+     * 现在仅两种情况允许：管理员重置任意账号；本人登录后凭原密码修改自己的密码
+     * （body 传 password=新密码、currentPassword=原密码）。
+     * 改密后旧登录令牌因密码指纹变化自动失效，需重新登录。
+     */
     @PostMapping("/reset-password/{id}")
-    public ResponseEntity<Map<String, Object>> resetPassword(@PathVariable Long id, @RequestBody Map<String, String> params) {
+    public ResponseEntity<Map<String, Object>> resetPassword(@PathVariable Long id,
+                                                             @RequestBody Map<String, String> params,
+                                                             HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
-        
+
+        User current = authService.currentUser(request);
+        if (current == null) {
+            result.put("success", false);
+            result.put("message", "请先登录后再修改密码");
+            return ResponseEntity.ok(result);
+        }
+        boolean self = id.equals(current.getId());
+        if (!self && !authService.isAdmin(current)) {
+            result.put("success", false);
+            result.put("message", "无权限：只能修改自己的密码");
+            return ResponseEntity.ok(result);
+        }
+
         User user = userService.getById(id);
         if (user == null) {
             result.put("success", false);
             result.put("message", "用户不存在");
             return ResponseEntity.ok(result);
         }
-        
+
         String newPassword = params.get("password");
-        if (newPassword == null || newPassword.isEmpty()) {
+        if (newPassword == null || newPassword.length() < 6) {
             result.put("success", false);
-            result.put("message", "密码不能为空");
+            result.put("message", "新密码长度至少 6 位");
             return ResponseEntity.ok(result);
         }
-        
+        if (self && !authService.isAdmin(current)) {
+            String currentPassword = params.get("currentPassword");
+            if (currentPassword == null
+                    || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+                result.put("success", false);
+                result.put("message", "原密码不正确");
+                return ResponseEntity.ok(result);
+            }
+        }
+
         user.setPassword(passwordEncoder.encode(newPassword));
         boolean success = userService.updateById(user);
-        
+
         result.put("success", success);
-        result.put("message", success ? "密码重置成功" : "密码重置失败");
+        result.put("message", success ? "密码重置成功，请重新登录" : "密码重置失败");
         return ResponseEntity.ok(result);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> update(@PathVariable Long id, @RequestBody User user) {
+    public ResponseEntity<Map<String, Object>> update(@PathVariable Long id, @RequestBody User user,
+                                                      HttpServletRequest request) {
         Map<String, Object> result = new HashMap<>();
-        
+
+        // 资料修改权限（v2.6.0）：只能改本人，管理员除外；角色/状态/用户名不在此接口可改范围
+        User current = authService.currentUser(request);
+        if (current == null) {
+            result.put("success", false);
+            result.put("message", "请先登录后再修改资料");
+            return ResponseEntity.ok(result);
+        }
+        if (!id.equals(current.getId()) && !authService.isAdmin(current)) {
+            result.put("success", false);
+            result.put("message", "无权限：只能修改自己的资料");
+            return ResponseEntity.ok(result);
+        }
+
         User existingUser = userService.getById(id);
         if (existingUser == null) {
             result.put("success", false);
@@ -135,7 +214,16 @@ public class UserController {
         if (user.getNickname() != null) {
             existingUser.setNickname(user.getNickname());
         }
-        if (user.getEmail() != null) {
+        if (user.getEmail() != null && !user.getEmail().equals(existingUser.getEmail())) {
+            // 邮箱唯一性校验（v2.6.0）：不能改成他人已注册的邮箱
+            boolean emailTaken = userService.count(new LambdaQueryWrapper<User>()
+                    .eq(User::getEmail, user.getEmail())
+                    .ne(User::getId, id)) > 0;
+            if (emailTaken) {
+                result.put("success", false);
+                result.put("message", "该邮箱已被其他账号使用");
+                return ResponseEntity.ok(result);
+            }
             existingUser.setEmail(user.getEmail());
         }
         if (user.getAvatar() != null) {

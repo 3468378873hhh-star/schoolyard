@@ -57,7 +57,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+// ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import ArticleCard from '../components/ArticleCard.vue'
 import VideoCard from '../components/VideoCard.vue'
 import { getFavoriteArticles, getFavoriteVideos } from '../api/social'

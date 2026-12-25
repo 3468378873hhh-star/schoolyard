@@ -85,7 +85,6 @@ CREATE TABLE IF NOT EXISTS follows (
     FOREIGN KEY (follow_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='关注表';
 
--- 测试账号密码均为 123456（BCrypt 哈希，与后端 BCryptPasswordEncoder 对应）
 
 -- ================= v2.0.0 新增表 =================
 

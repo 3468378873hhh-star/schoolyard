@@ -170,7 +170,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+// ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import UserAvatar from '../components/UserAvatar.vue'
 import VideoCard from '../components/VideoCard.vue'
 import CommentItem from '../components/CommentItem.vue'

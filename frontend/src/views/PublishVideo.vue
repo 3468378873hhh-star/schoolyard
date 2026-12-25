@@ -69,7 +69,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+// ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import { getCategories } from '../api/category'
 import { publishVideo } from '../api/social'
 import { getCurrentUser, detectVideoSource } from '../utils'

@@ -17,24 +17,32 @@ public class FollowServiceImpl implements FollowService {
 
     @Override
     @Transactional
-    public void follow(Long userId, Long followId) {
+    public boolean follow(Long userId, Long followId) {
         if (userId.equals(followId)) {
             throw new RuntimeException("不能关注自己");
         }
+        // 幂等（v2.6.0）：重复关注直接成功返回，不报错、不重复计数；
+        // 唯一键 uk_user_follow 兜底并发，插入冲突同样视为已关注
         if (isFollowing(userId, followId)) {
-            throw new RuntimeException("已经关注该用户");
+            return false;
         }
-        Follow follow = new Follow(userId, followId);
-        followMapper.insert(follow);
+        try {
+            followMapper.insert(new Follow(userId, followId));
+            return true;
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            return false;
+        }
     }
 
     @Override
     @Transactional
-    public void unfollow(Long userId, Long followId) {
+    public boolean unfollow(Long userId, Long followId) {
+        // 幂等（v2.6.0）：未关注时取消也成功返回
         if (!isFollowing(userId, followId)) {
-            throw new RuntimeException("未关注该用户");
+            return false;
         }
         followMapper.unfollow(userId, followId);
+        return true;
     }
 
     @Override

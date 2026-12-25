@@ -3,6 +3,8 @@ package com.example.campusblog.controller;
 import com.example.campusblog.entity.Article;
 import com.example.campusblog.mapper.ArticleMapper;
 import com.example.campusblog.service.ArticleService;
+import com.example.campusblog.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import com.example.campusblog.service.SmartService;
 import com.example.campusblog.util.LocalCache;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -31,15 +33,17 @@ public class SmartController {
     private final SmartService smartService;
     private final JdbcTemplate jdbcTemplate;
     private final LocalCache localCache;
+    private final AuthService authService;
 
     public SmartController(ArticleMapper articleMapper, ArticleService articleService,
                            SmartService smartService, JdbcTemplate jdbcTemplate,
-                           LocalCache localCache) {
+                           LocalCache localCache, AuthService authService) {
         this.articleMapper = articleMapper;
         this.articleService = articleService;
         this.smartService = smartService;
         this.jdbcTemplate = jdbcTemplate;
         this.localCache = localCache;
+        this.authService = authService;
     }
 
     @GetMapping("/api/smart/article/{id}/summary")
@@ -96,7 +100,10 @@ public class SmartController {
     @GetMapping("/api/smart/recommend")
     public ResponseEntity<Map<String, Object>> recommend(
             @RequestParam(required = false) Long userId,
-            @RequestParam(defaultValue = "8") int limit) {
+            @RequestParam(defaultValue = "8") int limit,
+            HttpServletRequest request) {
+        // 推荐画像只认登录态（v2.6.0），忽略参数 userId
+        userId = authService.currentUserId(request);
         // 游客冷启动推荐缓存 60s（v2.5.0）：无个性化状态可共享；
         // 登录用户走实时计算（候选已瘦身不查正文）
         if (userId == null) {

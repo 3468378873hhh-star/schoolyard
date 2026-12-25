@@ -163,7 +163,7 @@
 </template>
 
 <script setup>
-import { ElMessage } from 'element-plus'
+// ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getUserById, uploadAvatar, updateUser, followUser, unfollowUser, isFollowing, getFollowStats, getFollowings, getFollowers } from '../api/user'

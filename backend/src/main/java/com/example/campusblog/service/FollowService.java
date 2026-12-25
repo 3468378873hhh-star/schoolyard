@@ -6,9 +6,11 @@ import java.util.List;
 
 public interface FollowService {
 
-    void follow(Long userId, Long followId);
+    /** 关注（幂等）：已关注时不报错。@return true=本次新建关注，false=原本已关注 */
+    boolean follow(Long userId, Long followId);
 
-    void unfollow(Long userId, Long followId);
+    /** 取消关注（幂等）：未关注时不报错。@return true=本次取消，false=原本未关注 */
+    boolean unfollow(Long userId, Long followId);
 
     boolean isFollowing(Long userId, Long followId);
 

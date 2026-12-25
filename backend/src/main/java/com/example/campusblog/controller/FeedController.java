@@ -7,7 +7,9 @@ import com.example.campusblog.entity.Video;
 import com.example.campusblog.mapper.ArticleMapper;
 import com.example.campusblog.mapper.UserMapper;
 import com.example.campusblog.mapper.VideoMapper;
+import com.example.campusblog.service.AuthService;
 import com.example.campusblog.util.Responses;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,20 +39,26 @@ public class FeedController {
     private final VideoMapper videoMapper;
     private final UserMapper userMapper;
     private final JdbcTemplate jdbcTemplate;
+    private final AuthService authService;
 
     public FeedController(ArticleMapper articleMapper, VideoMapper videoMapper,
-                          UserMapper userMapper, JdbcTemplate jdbcTemplate) {
+                          UserMapper userMapper, JdbcTemplate jdbcTemplate,
+                          AuthService authService) {
         this.articleMapper = articleMapper;
         this.videoMapper = videoMapper;
         this.userMapper = userMapper;
         this.jdbcTemplate = jdbcTemplate;
+        this.authService = authService;
     }
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> feed(
             @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            HttpServletRequest request) {
+        // 关注流按登录用户生成（v2.6.0）；未登录返回发现流，忽略参数 userId
+        userId = authService.currentUserId(request);
         List<Long> followedIds = userId == null ? List.of()
                 : jdbcTemplate.queryForList("SELECT follow_id FROM follows WHERE user_id = ?",
                         Long.class, userId);
