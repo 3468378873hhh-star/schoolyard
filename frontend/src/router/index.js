@@ -78,6 +78,11 @@ const routes = [
     component: () => import('../views/Register.vue')
   },
   {
+    // 常见别名：动态页曾被猜成 /moments，直接落到真正的动态页
+    path: '/moments',
+    redirect: '/feed'
+  },
+  {
     path: '/admin',
     name: 'Admin',
     component: () => import('../views/admin/Admin.vue'),
@@ -107,6 +112,12 @@ const routes = [
         component: () => import('../views/admin/AdminUsers.vue')
       }
     ]
+  },
+  {
+    // 兜底：未知路径不再白屏，给出明确提示和回首页入口
+    path: '/:pathMatch(.*)*',
+    name: 'NotFound',
+    component: () => import('../views/NotFound.vue')
   }
 ]
 

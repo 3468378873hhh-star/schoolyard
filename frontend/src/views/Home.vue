@@ -28,7 +28,7 @@
               <dt>个分类</dt>
             </div>
             <div class="hero-stat">
-              <dd>{{ tagsLoaded ? tagCloud.length : '—' }}</dd>
+              <dd>{{ tagsLoading ? '—' : tagCloud.length }}</dd>
               <dt>个标签</dt>
             </div>
           </dl>
