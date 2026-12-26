@@ -571,3 +571,56 @@ button,
   .page-enter-from,
   .page-leave-to { transform: none; }
 }
+
+/* ---------- 10. 双端分离（v2.8.0） ----------
+   html[data-view] 由 utils/device.ts 按设备/用户偏好写入。
+   移动布局：单列信息流、隐藏桌面侧栏、触控 ≥44px、弹窗变底部 sheet、命令面板全屏。
+   这些规则与各视图原有 @media 并存：真机小屏两套都生效，PC 强制移动版靠本节兜底。 */
+html[data-view="mobile"] .btn-primary,
+html[data-view="mobile"] .btn-tonal,
+html[data-view="mobile"] .btn-outline { min-height: 44px; }
+html[data-view="mobile"] .btn-primary.small,
+html[data-view="mobile"] .btn-tonal.small,
+html[data-view="mobile"] .btn-outline.small { min-height: 44px; }
+/* 首页：Hero 单列、信息流单列、桌面侧栏下移为单列区块 */
+html[data-view="mobile"] .hero-inner { grid-template-columns: minmax(0, 1fr); }
+html[data-view="mobile"] .hero-panel { grid-template-columns: minmax(0, 1fr); }
+html[data-view="mobile"] .hot-card,
+html[data-view="mobile"] .tags-card { transform: none; }
+html[data-view="mobile"] .content-wrapper { flex-direction: column; }
+html[data-view="mobile"] .sidebar { width: 100%; margin-top: 8px; position: static; }
+html[data-view="mobile"] .flow-hint { display: none; }
+html[data-view="mobile"] .flow-tab { min-height: 44px; }
+html[data-view="mobile"] .short-card { width: 132px; }
+/* 视频列表：移动双列紧凑网格；详情竖屏沉浸（播放器贴边） */
+html[data-view="mobile"] .video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* 文章阅读移动排版 */
+html[data-view="mobile"] .article-detail { max-width: 100%; }
+html[data-view="mobile"] .article-title { font-size: 26px; line-height: 1.35; }
+/* 命令面板移动全屏 sheet */
+html[data-view="mobile"] .palette-mask { padding: 0; align-items: stretch; }
+html[data-view="mobile"] .palette {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+html[data-view="mobile"] .palette-item { min-height: 48px; }
+html[data-view="mobile"] .palette-foot { display: none; }
+/* Element Plus 弹窗在移动布局变底部 sheet，不再桌面居中窄窗 */
+html[data-view="mobile"] .el-dialog {
+  width: calc(100vw - 24px) !important;
+  max-width: 520px;
+  margin: auto auto 12px !important;
+  border-radius: 24px;
+}
+html[data-view="mobile"] .el-message-box {
+  width: calc(100vw - 32px);
+  max-width: 420px;
+  border-radius: 24px;
+}
+html[data-view="mobile"] .el-message { max-width: calc(100vw - 24px); }
+/* 桌面布局强化：宽屏阅读目录侧栏由 ArticleDetail 自身样式承担，
+   这里保证强制桌面时内容区不被移动规则压缩 */
+html[data-view="desktop"] .main-content { max-width: var(--md-content-max); }

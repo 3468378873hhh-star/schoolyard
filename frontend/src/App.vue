@@ -1,6 +1,8 @@
 <template>
-  <div class="app-container">
-    <Header />
+  <div class="app-container" :class="isMobileView ? 'is-mobile-view' : 'is-desktop-view'">
+    <!-- 双端分离（v2.8.0）：桌面顶栏 / 移动顶栏分组件，按端懒加载，互不进对方首屏 -->
+    <component :is="headerComp" v-if="headerComp" />
+    <div v-else class="header-placeholder" aria-hidden="true"></div>
     <main class="main-content">
       <router-view v-slot="{ Component }">
         <transition name="page" mode="out-in">
@@ -9,27 +11,19 @@
       </router-view>
     </main>
     <component :is="footerComp" v-if="footerComp" />
-    <!-- 移动端底部导航 -->
-    <nav class="bottom-nav">
-      <router-link to="/" class="bottom-nav-item" :class="{ active: isActive('/') }">
-        <span class="bottom-nav-icon">🏠</span><span>首页</span>
-      </router-link>
-      <router-link to="/videos" class="bottom-nav-item" :class="{ active: isActive('/videos') || isActive('/video') }">
-        <span class="bottom-nav-icon">▶️</span><span>视频</span>
-      </router-link>
-      <router-link to="/feed" class="bottom-nav-item" :class="{ active: isActive('/feed') }">
-        <span class="bottom-nav-icon">📰</span><span>动态</span>
-      </router-link>
-      <router-link to="/notifications" class="bottom-nav-item" :class="{ active: isActive('/notifications') }">
-        <span class="bottom-nav-icon">🔔</span><span>通知</span>
-      </router-link>
-      <router-link :to="profilePath" class="bottom-nav-item" :class="{ active: isActive('/profile') || isActive('/channel') || isActive('/favorites') || isActive('/login') || isActive('/register') }">
-        <span class="bottom-nav-icon">👤</span><span>我的</span>
-      </router-link>
-    </nav>
+    <!-- 移动端底部导航：仅移动布局加载 -->
+    <component :is="bottomNavComp" v-if="isMobileView && bottomNavComp" />
     <!-- 命令面板（v2.7.0）：首次唤起才加载 chunk，不进首屏包 -->
     <component :is="paletteComp" v-if="paletteComp" :open="paletteOpen" @close="paletteOpen = false" />
     <div class="floating-actions">
+      <button
+        class="float-btn"
+        :title="isMobileView ? '切换到桌面版' : '切换到移动版'"
+        :aria-label="isMobileView ? '切换到桌面版' : '切换到移动版'"
+        @click="toggleViewMode"
+      >
+        {{ isMobileView ? '🖥️' : '📱' }}
+      </button>
       <button class="float-btn" :title="darkMode ? '切换浅色模式' : '切换暗色模式'" @click="toggleDarkMode">
         {{ darkMode ? '☀️' : '🌙' }}
       </button>
@@ -39,10 +33,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, shallowRef } from 'vue'
+import { ref, computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import Header from './components/Header.vue'
-import { getCurrentUser } from './utils/index.ts'
+import { initDeviceView, isMobileView, toggleViewMode } from './utils/device.ts'
 
 const route = useRoute()
 
@@ -50,6 +43,20 @@ const route = useRoute()
 // 手工动态 import 而非 defineAsyncComponent：避免 Vue 异步组件运行时进首屏 vendor
 const paletteComp = shallowRef(null)
 const footerComp = shallowRef(null)
+const headerComp = shallowRef(null)
+const bottomNavComp = shallowRef(null)
+// 按端加载布局组件：移动端不下载桌面顶栏，PC 不下载移动底栏
+const loadLayout = async () => {
+  if (isMobileView.value) {
+    headerComp.value = (await import('./components/MobileHeader.vue')).default
+    if (!bottomNavComp.value) {
+      bottomNavComp.value = (await import('./components/MobileBottomNav.vue')).default
+    }
+  } else {
+    headerComp.value = (await import('./components/Header.vue')).default
+  }
+}
+watch(isMobileView, loadLayout)
 const paletteOpen = ref(false)
 const openPalette = async () => {
   if (!paletteComp.value) {
@@ -95,6 +102,8 @@ const onScroll = () => { showBackTop.value = window.scrollY > 400 }
 const backToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
 onMounted(() => {
+  initDeviceView()
+  loadLayout()
   applyTheme()
   // 页脚在首屏之外：闲时懒加载，不占首屏体积（v2.7.0）
   const loadFooter = async () => {
@@ -113,11 +122,6 @@ onUnmounted(() => {
   window.removeEventListener('open-command-palette', openPalette)
 })
 
-const isActive = (prefix) => prefix === '/' ? route.path === '/' : route.path.startsWith(prefix)
-const profilePath = computed(() => {
-  const user = getCurrentUser()
-  return user ? `/channel/${user.id}` : '/login'
-})
 </script>
 
 <style>
@@ -168,68 +172,32 @@ const profilePath = computed(() => {
 .float-btn:hover { transform: translateY(-2px); box-shadow: var(--md-shadow-3); }
 .float-btn:active { transform: scale(0.94); }
 
-/* ============ 移动端底部导航 ============ */
-.bottom-nav {
-  display: none;
+/* ============ 双端布局（v2.8.0） ============ */
+.header-placeholder {
+  height: 60px;
 }
-
-@media (max-width: 768px) {
-  .main-content {
-    padding: 18px 14px calc(96px + env(safe-area-inset-bottom));
+.is-mobile-view .header-placeholder { height: 104px; }
+.is-mobile-view .main-content {
+  padding: 14px 14px calc(96px + env(safe-area-inset-bottom));
+}
+.is-mobile-view .floating-actions {
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  right: 14px;
+}
+.is-mobile-view .footer {
+  margin-bottom: 64px;
+}
+/* PC 上强制移动版：内容收成手机宽居中呈现 */
+@media (min-width: 769px) {
+  .is-mobile-view {
+    max-width: 520px;
+    margin: 0 auto;
+    border-left: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+    border-right: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+    box-shadow: var(--md-shadow-3);
   }
-  .bottom-nav {
-    display: flex;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1000;
-    background: var(--md-glass);
-    backdrop-filter: blur(18px) saturate(1.5);
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
-    border-top: 1px solid color-mix(in srgb, var(--md-outline-variant) 65%, transparent);
-    box-shadow: 0 -6px 24px rgba(33, 0, 93, 0.08);
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-  }
-  .bottom-nav-item {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    font-size: 11px;
-    color: var(--md-on-surface-variant);
-    text-decoration: none;
-    padding: 4px 0;
-    border-radius: var(--md-radius-full);
-    min-height: var(--md-touch);
-    transition: color var(--md-motion-fast);
-    justify-content: center;
-  }
-  .bottom-nav-icon {
-    font-size: 19px;
-    line-height: 1.2;
-    padding: 3px 18px;
-    border-radius: var(--md-radius-full);
-    transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
-  }
-  .bottom-nav-item:active .bottom-nav-icon { transform: scale(0.92); }
-  .bottom-nav-item.active {
-    color: var(--md-on-surface);
-    font-weight: 700;
-  }
-  .bottom-nav-item.active .bottom-nav-icon {
-    background: var(--md-secondary-container);
-    box-shadow: var(--md-shadow-1);
-  }
-  .floating-actions {
-    bottom: 92px;
-    right: 14px;
-  }
-  .footer {
-    margin-bottom: 64px;
+  .is-mobile-view .floating-actions {
+    right: calc(50% - 246px);
   }
 }
-
 </style>

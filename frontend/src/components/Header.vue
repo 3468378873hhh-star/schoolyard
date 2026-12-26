@@ -33,6 +33,9 @@
         <span class="palette-btn-text">搜索</span>
         <kbd class="palette-kbd">Ctrl K</kbd>
       </button>
+      <button class="btn-outline small view-switch-btn" title="切换到移动版" aria-label="切换到移动版" @click="toggleViewMode">
+        <span aria-hidden="true">📱</span><span class="view-switch-text">移动版</span>
+      </button>
       <div class="user-actions">
         <template v-if="!currentUser">
           <button class="btn-tonal small" @click="router.push('/register')">注册</button>
@@ -76,6 +79,7 @@ import { getCategories } from '../api/category'
 import { getUnreadCount } from '../api/social'
 import { getCurrentUser } from '../utils/index.ts'
 import UserAvatar from './UserAvatar.vue'
+import { toggleViewMode } from '../utils/device.ts'
 
 const router = useRouter()
 const route = useRoute()
@@ -254,6 +258,7 @@ const logout = () => {
 }
 
 .palette-btn { flex: none; gap: 8px; }
+.view-switch-btn { flex: none; gap: 6px; }
 .palette-kbd { font-size: 11px; opacity: 0.75; }
 @media (max-width: 768px) {
   .palette-btn-text, .palette-kbd { display: none; }
