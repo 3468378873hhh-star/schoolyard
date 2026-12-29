@@ -1,4 +1,4 @@
-# 校园博客系统 v3.0.0
+# 校园博客系统 v3.0.3
 
 > 📜 版本时间轴：每一版源码与对应 commit 见 [docs/VERSIONS.md](docs/VERSIONS.md)，
 > 提交历史：https://github.com/3468378873hhh-star/schoolyard/commits/main
@@ -6,6 +6,16 @@
 ## 项目简介
 
 校园博客系统是一个功能完善的校园内容分享平台，采用前后端分离架构，使用 Vue 3 + Spring Boot 开发。
+
+## v3.0.1 视频声音与封面修复
+
+用户反馈视频无声、封面太差：ffprobe 实测猫/校园两条无音轨、拉花音轨为
+静音、封面为按 id 随机场景 SVG。修复：三条无声视频合成原创背景音乐音轨
+（程序合成，无版权问题）、滑板保留原声做响度归一，四条均有正常音量 AAC
+音轨；封面改为视频最佳帧 + 编辑式排版（柠檬绿徽章/大标题/时长，
+frontend/public/covers/videos/ 自托管，base64 分片构建还原）。后端新增
+videos.cover_image 列（SchemaMigrator 幂等补齐+回填），前端按 coverImage
+优先、url 映射兜底，播放器加 poster。
 
 ## v3.0.0 主题改版（编辑式刊物 × 极简网格 × 胶囊 UI × 深浅双模）
 
@@ -396,7 +406,7 @@ server: {
 
 ## 项目版本
 
-- **版本号**: v3.0.0
+- **版本号**: v3.0.3
 - **发布日期**: 2026-12-29
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)
 - **开发者**: 校园博客开发团队

@@ -6,3 +6,6 @@ target/
 # 自托管视频由 scripts/gen-videos.mjs 构建时从 base64 分片还原，二进制不入库
 frontend/public/videos/*.mp4
 frontend/public/og-cover.png
+
+# 文章真实照片封面由 scripts/gen-article-covers.mjs 构建时从 base64 分片还原
+frontend/public/covers/articles/*.jpg

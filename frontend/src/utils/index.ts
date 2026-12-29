@@ -99,6 +99,86 @@ export function gradientStyle(
   return { background: gradient }
 }
 
+/** 视频封面（v3.0.1）：优先后端 coverImage；自托管种子视频按 url 映射本站编辑式封面
+ * （后端旧版未部署时前端兜底）；其余返回空串走场景图/渐变兜底 */
+const SELF_HOSTED_VIDEO_COVERS: Record<string, string> = {
+  '/videos/cat-playing.mp4': '/covers/videos/cat-playing.jpg',
+  '/videos/campus-students.mp4': '/covers/videos/campus-students.jpg',
+  '/videos/skateboard-trick.mp4': '/covers/videos/skateboard-trick.jpg',
+  '/videos/latte-art.mp4': '/covers/videos/latte-art.jpg',
+  '/videos/gray-cat.mp4': '/covers/videos/gray-cat.jpg',
+  '/videos/skateboard.mp4': '/covers/videos/skateboard.jpg',
+  '/videos/city-timelapse.mp4': '/covers/videos/city-timelapse.jpg',
+  '/videos/dogs-playing.mp4': '/covers/videos/dogs-playing.jpg',
+  '/videos/night-basketball.mp4': '/covers/videos/night-basketball.jpg',
+  '/videos/making-coffee.mp4': '/covers/videos/making-coffee.jpg',
+  '/videos/beach-waves.mp4': '/covers/videos/beach-waves.jpg',
+  '/videos/animals-playing.mp4': '/covers/videos/animals-playing.jpg'
+}
+export function videoCover(video: any): string {
+  if (!video) return ''
+  if (video.coverImage) return String(video.coverImage)
+  return SELF_HOSTED_VIDEO_COVERS[String(video.url || '')] || ''
+}
+
+
+/** 文章封面（v3.0.3）：种子文章按标题映射本站真实照片封面（Pexels），
+ * 后端旧数据仍是卡通 SVG 时前端兜底显示新封面；用户文章用自己的 coverImage */
+const SEED_ARTICLE_COVERS: Record<string, string> = {
+  '我的大学生活': '/covers/articles/campus-life.jpg',
+  'Vue3学习笔记': '/covers/articles/vue3-notes.jpg',
+  'Java后端开发入门': '/covers/articles/java-backend.jpg',
+  '宿舍改造记：把四人间住出幸福感': '/covers/articles/dorm-makeover.jpg',
+  '食堂窗口测评：这五家我能连吃一个月': '/covers/articles/canteen-review.jpg',
+  '加入社团一年后，我收获了什么': '/covers/articles/club-year.jpg',
+  '校园夜跑打卡三十天，身体发生了什么变化': '/covers/articles/night-run.jpg',
+  '图书馆占座那些事：我的自习室生存指南': '/covers/articles/library-seat.jpg',
+  '毕业季倒计时：和室友的最后一百天': '/covers/articles/graduation-countdown.jpg',
+  '考研数学二轮复习：错题本到底怎么用': '/covers/articles/math-review.jpg',
+  '英语四六级听力精听法，亲测有效': '/covers/articles/english-listening.jpg',
+  '高数期末冲刺：两周从挂科边缘到八十五分': '/covers/articles/calculus-sprint.jpg',
+  '番茄工作法实测：专注力真的能练出来吗': '/covers/articles/pomodoro.jpg',
+  '如何读一本专业书：我的三遍阅读法': '/covers/articles/reading-method.jpg',
+  '考研择校避坑指南：数据比感觉更重要': '/covers/articles/school-choice.jpg',
+  '笔记软件大横评：手写和电子到底选哪个': '/covers/articles/notes-apps.jpg',
+  '从零搭建个人博客：Spring Boot加Vue全记录': '/covers/articles/build-blog.jpg',
+  'MySQL索引失效的七种常见写法': '/covers/articles/mysql-index.jpg',
+  '前端工程化入门：Vite为什么这么快': '/covers/articles/vite-fast.jpg',
+  'Git协作规范：我们小组踩过的坑': '/covers/articles/git-team.jpg',
+  'Redis缓存穿透、击穿、雪崩一次讲清': '/covers/articles/redis-cache.jpg',
+  '校园摄影入门：手机也能拍出大片感': '/covers/articles/campus-photo.jpg',
+  '周末去哪儿：学校周边三条宝藏路线': '/covers/articles/weekend-routes.jpg',
+  '宿舍歌单分享：写代码时我循环的十首歌': '/covers/articles/coding-playlist.jpg',
+  '经典电影补课清单：这五部值得二刷': '/covers/articles/movie-list.jpg',
+  '羽毛球场约球指南：新手如何融入球局': '/covers/articles/badminton.jpg',
+  '探店记录：校门口那家开了十年的面馆': '/covers/articles/noodle-shop.jpg',
+  '秋招时间线全梳理：大三暑假就要开始准备': '/covers/articles/autumn-recruit.jpg',
+  '简历改了八版后，我总结的五个原则': '/covers/articles/resume-tips.jpg',
+  'Java后端面试高频题：集合与并发篇': '/covers/articles/java-interview.jpg',
+  '实习投递复盘：投了六十家之后的心得': '/covers/articles/internship-hunt.jpg',
+  '群面无领导小组讨论，到底在考察什么': '/covers/articles/group-interview.jpg',
+  '拿到offer之后：签三方前要确认的细节': '/covers/articles/sign-offer.jpg',
+  '校园猫图鉴：图书馆门口那只奶牛猫的一天': '/covers/articles/campus-cat.jpg',
+  '食堂阿姨的手抖不抖？我数了三十次打菜': '/covers/articles/canteen-serving.jpg',
+  '为什么下课铃一响，大家都往同一个方向跑': '/covers/articles/after-class.jpg',
+  '宿舍小冰箱测评：四个人如何分一格冷冻层': '/covers/articles/dorm-fridge.jpg',
+  '早八生存指南：提前十分钟真的能改变一天吗': '/covers/articles/early-class.jpg',
+  '校园冷知识：图书馆的书为什么总少一本': '/covers/articles/library-mystery.jpg',
+  '滑板新手第一周：摔了七次后我学会了荡板': '/covers/articles/skateboard-week.jpg',
+  '咖啡拉花翻车实录：从爱心到抽象派': '/covers/articles/latte-fail.jpg',
+  '选课系统开放前夜：我们宿舍的抢课作战室': '/covers/articles/course-grab.jpg',
+  '操场晚霞收集者：把一百个傍晚存进相册': '/covers/articles/sunset-collection.jpg',
+  '校门口夜市地图：十块钱能吃到什么程度': '/covers/articles/night-market.jpg'
+}
+export function articleCover(article: any): string {
+  if (!article) return ''
+  const seed = SEED_ARTICLE_COVERS[String(article.title || '')]
+  if (seed) return seed
+  const cover = String(article.coverImage || '')
+  if (cover.endsWith('.svg')) return '/covers/articles/campus-life.jpg'
+  return cover
+}
+
 export function escapeHtml(text: unknown): string {
   return String(text ?? '')
     .replace(/&/g, '&amp;')

@@ -29,6 +29,10 @@ public class Video {
     @TableField("cover_gradient")
     private String coverGradient;
 
+    /** 封面图（v3.0.1，videos.cover_image 列由 SchemaMigrator 幂等补齐，原生 SQL 读写） */
+    @TableField(exist = false)
+    private String coverImage;
+
     @TableField("category_id")
     private Long categoryId;
 
@@ -104,6 +108,8 @@ public class Video {
     public String getSourceType() { return sourceType; }
     public void setSourceType(String sourceType) { this.sourceType = sourceType; }
     public String getCoverGradient() { return coverGradient; }
+    public String getCoverImage() { return coverImage; }
+    public void setCoverImage(String coverImage) { this.coverImage = coverImage; }
     public void setCoverGradient(String coverGradient) { this.coverGradient = coverGradient; }
     public Long getCategoryId() { return categoryId; }
     public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }

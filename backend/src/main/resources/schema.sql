@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS videos (
     embed_url VARCHAR(1000) COMMENT '嵌入播放地址',
     source_type VARCHAR(20) COMMENT '来源类型(bilibili/youtube/mp4)',
     cover_gradient VARCHAR(200) COMMENT '封面渐变(CSS渐变字符串)',
+    cover_image VARCHAR(500) COMMENT '封面图URL(v3.0.1)',
     category_id BIGINT COMMENT '分类ID',
     author_id BIGINT COMMENT '作者用户ID',
     duration VARCHAR(20) COMMENT '时长(如 09:56)',

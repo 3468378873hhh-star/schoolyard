@@ -28,6 +28,7 @@ public class SchemaMigrator {
     private final DataSource dataSource;
     private final AtomicBoolean commentExtrasDone = new AtomicBoolean(false);
     private final AtomicBoolean notificationExtrasDone = new AtomicBoolean(false);
+    private final AtomicBoolean videoCoverDone = new AtomicBoolean(false);
 
     public SchemaMigrator(JdbcTemplate jdbcTemplate, DataSource dataSource) {
         this.jdbcTemplate = jdbcTemplate;
@@ -71,6 +72,40 @@ public class SchemaMigrator {
                 notificationExtrasDone.set(true);
             } catch (Exception e) {
                 log.warn("SchemaMigrator 通知扩展迁移失败（稍后重试）: {}", e.toString());
+            }
+        }
+    }
+
+    /** videos.cover_image 列 + 自托管种子视频封面回填（v3.0.1，幂等） */
+    public void ensureVideoCover() {
+        if (videoCoverDone.get()) {
+            return;
+        }
+        synchronized (videoCoverDone) {
+            if (videoCoverDone.get()) {
+                return;
+            }
+            try {
+                ensureColumn("videos", "cover_image", "VARCHAR(500)");
+                String[][] covers = {
+                        {"/videos/cat-playing.mp4", "/covers/videos/cat-playing.jpg"},
+                        {"/videos/campus-students.mp4", "/covers/videos/campus-students.jpg"},
+                        {"/videos/skateboard-trick.mp4", "/covers/videos/skateboard-trick.jpg"},
+                        {"/videos/latte-art.mp4", "/covers/videos/latte-art.jpg"},
+                        {"/videos/gray-cat.mp4", "/covers/videos/gray-cat.jpg"},
+                        {"/videos/skateboard.mp4", "/covers/videos/skateboard.jpg"},
+                        {"/videos/city-timelapse.mp4", "/covers/videos/city-timelapse.jpg"},
+                        {"/videos/dogs-playing.mp4", "/covers/videos/dogs-playing.jpg"},
+                        {"/videos/night-basketball.mp4", "/covers/videos/night-basketball.jpg"},
+                        {"/videos/making-coffee.mp4", "/covers/videos/making-coffee.jpg"},
+                        {"/videos/beach-waves.mp4", "/covers/videos/beach-waves.jpg"},
+                        {"/videos/animals-playing.mp4", "/covers/videos/animals-playing.jpg"}};
+                for (String[] c : covers) {
+                    jdbcTemplate.update("UPDATE videos SET cover_image = ? WHERE url = ?", c[1], c[0]);
+                }
+                videoCoverDone.set(true);
+            } catch (Exception e) {
+                log.warn("SchemaMigrator 视频封面迁移失败（稍后重试）: {}", e.toString());
             }
         }
     }

@@ -122,6 +122,7 @@ public class IndexInitializer implements ApplicationRunner {
         // v2.7.0 结构迁移先行（建 comment_likes/补列），再补唯一约束
         schemaMigrator.ensureCommentExtras();
         schemaMigrator.ensureNotificationExtras();
+        schemaMigrator.ensureVideoCover();
         ensureUniqueConstraints(product);
     }
 

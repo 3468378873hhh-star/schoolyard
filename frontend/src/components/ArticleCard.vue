@@ -1,7 +1,7 @@
 <template>
   <router-link :to="`/article/${article.id}`" class="article-card" :class="{ featured }">
     <span class="cover-wrap">
-      <img v-if="article.coverImage && !coverFailed" :src="resolveMediaUrl(article.coverImage)" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="coverFailed = true" />
+      <img v-if="articleCover(article) && !coverFailed" :src="resolveMediaUrl(articleCover(article))" :alt="article.title" class="article-cover" loading="lazy" decoding="async" @error="coverFailed = true" />
       <span v-else class="article-cover cover-gradient" :style="gradientStyle(article.coverGradient, article.id)">
         <span class="cover-letter">{{ (article.title || '文').charAt(0) }}</span>
       </span>
@@ -44,7 +44,7 @@
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import UserAvatar from './UserAvatar.vue'
-import { gradientStyle, formatCount, formatTime, highlightKeyword, resolveMediaUrl } from '../utils'
+import { gradientStyle, formatCount, formatTime, highlightKeyword, resolveMediaUrl, articleCover } from '../utils'
 
 const props = defineProps({
   article: { type: Object, required: true },

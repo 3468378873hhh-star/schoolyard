@@ -50,17 +50,17 @@ const props = defineProps({
     type: Array,
     default: () => [
       {
-        image: '/covers/banner-campus.svg',
+        image: '/covers/articles/banner-campus.jpg',
         title: '美丽校园',
         description: '记录校园生活的美好瞬间'
       },
       {
-        image: '/covers/banner-study.svg',
+        image: '/covers/articles/banner-study.jpg',
         title: '学习时光',
         description: '分享学习心得与成长历程'
       },
       {
-        image: '/covers/banner-tech.svg',
+        image: '/covers/articles/banner-tech.jpg',
         title: '技术分享',
         description: '探索技术的无限可能'
       }

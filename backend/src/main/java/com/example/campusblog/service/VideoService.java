@@ -2,6 +2,7 @@ package com.example.campusblog.service;
 
 import com.example.campusblog.entity.User;
 import com.example.campusblog.entity.Video;
+import com.example.campusblog.config.SchemaMigrator;
 import com.example.campusblog.mapper.UserMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -27,11 +28,14 @@ public class VideoService {
     private final UserMapper userMapper;
     private final JdbcTemplate jdbcTemplate;
     private final SocialService socialService;
+    private final SchemaMigrator schemaMigrator;
 
-    public VideoService(UserMapper userMapper, JdbcTemplate jdbcTemplate, SocialService socialService) {
+    public VideoService(UserMapper userMapper, JdbcTemplate jdbcTemplate, SocialService socialService,
+                        SchemaMigrator schemaMigrator) {
         this.userMapper = userMapper;
         this.jdbcTemplate = jdbcTemplate;
         this.socialService = socialService;
+        this.schemaMigrator = schemaMigrator;
     }
 
     /** 解析结果：嵌入播放地址 + 来源类型 */
@@ -113,6 +117,24 @@ public class VideoService {
                 tagMap.computeIfAbsent(vid, k -> new ArrayList<>()).add(String.valueOf(row.get("name")));
             }
         }
+        // 封面图（v3.0.1，cover_image 列原生 SQL 读，迁移未完成时静默跳过）
+        schemaMigrator.ensureVideoCover();
+        Map<Long, String> coverMap = new HashMap<>();
+        if (!videoIds.isEmpty()) {
+            try {
+                String placeholders = videoIds.stream().map(id -> "?").collect(Collectors.joining(","));
+                for (Map<String, Object> row : jdbcTemplate.queryForList(
+                        "SELECT id, cover_image FROM videos WHERE id IN (" + placeholders + ")",
+                        videoIds.toArray())) {
+                    if (row.get("cover_image") != null) {
+                        coverMap.put(((Number) row.get("id")).longValue(),
+                                String.valueOf(row.get("cover_image")));
+                    }
+                }
+            } catch (Exception ignored) {
+                // 列尚未建好时前端按 url 映射兜底
+            }
+        }
         // 点赞/收藏状态
         Set<Long> likedIds = userId == null ? Set.of()
                 : socialService.targetIdsOfUser("video_likes", "video_id", userId);
@@ -126,6 +148,7 @@ public class VideoService {
                 v.setAuthorAvatar(author.getAvatar());
             }
             v.setTags(tagMap.getOrDefault(v.getId(), new ArrayList<>()));
+            v.setCoverImage(coverMap.get(v.getId()));
             v.setLiked(likedIds.contains(v.getId()));
             v.setFavorited(favoritedIds.contains(v.getId()));
         }

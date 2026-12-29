@@ -5,13 +5,27 @@ import type { Id, Payload, QueryParams } from './types'
 // request 拦截器已返回 response.data，即 { success, data, ... }
 
 // ---------- 视频 ----------
-export const getVideoList = (params: QueryParams = {}) => request.get('/video/list', { params })
+// v3.0.2 前端兜底：卡通/外链种子视频一概不显示（后端迁移删行前也不露出）
+const CARTOON_VIDEO_PATTERNS = [/big_buck_bunny/i, /elephantsdream/i, /sintel/i, /tears_of_steel/i, /archive\.org/i, /media\.w3\.org/i, /interactive-examples\.mdn/i, /test-videos\.co\.uk/i, /gtv-videos-bucket/i]
+export function isCartoonSeedVideo(v: any): boolean {
+  const u = String(v?.url || v?.embedUrl || '')
+  return CARTOON_VIDEO_PATTERNS.some((re) => re.test(u))
+}
+function filterVideos(res: any): any {
+  const d = res?.data
+  if (Array.isArray(d)) res.data = d.filter((v: any) => !isCartoonSeedVideo(v))
+  else if (Array.isArray(d?.records)) d.records = d.records.filter((v: any) => !isCartoonSeedVideo(v))
+  else if (Array.isArray(d?.list)) d.list = d.list.filter((v: any) => !isCartoonSeedVideo(v))
+  return res
+}
+
+export const getVideoList = (params: QueryParams = {}) => request.get('/video/list', { params }).then(filterVideos)
 
 export const getVideoById = (id: Id, userId?: Id) =>
   request.get(`/video/${id}`, { params: userId ? { userId } : {} })
 
 export const getRelatedVideos = (id: Id, limit = 6) =>
-  request.get(`/video/${id}/related`, { params: { limit } })
+  request.get(`/video/${id}/related`, { params: { limit } }).then(filterVideos)
 
 export const publishVideo = (data: Payload) => request.post('/video', data)
 
@@ -27,7 +41,7 @@ export const getVideoComments = (id: Id) => request.get(`/video/${id}/comments`)
 export const createVideoComment = (id: Id, data: Payload) =>
   request.post(`/video/${id}/comments`, data)
 
-export const getAuthorVideos = (authorId: Id) => request.get(`/video/author/${authorId}`)
+export const getAuthorVideos = (authorId: Id) => request.get(`/video/author/${authorId}`).then(filterVideos)
 
 // ---------- 动态流 ----------
 export const getFeed = (params: QueryParams = {}) => request.get('/feed', { params })
@@ -53,7 +67,7 @@ export const getArticleState = (id: Id, userId: Id) =>
 
 export const getFavoriteArticles = (userId: Id) => request.get(`/user/${userId}/favorites`)
 
-export const getFavoriteVideos = (userId: Id) => request.get(`/user/${userId}/favorite-videos`)
+export const getFavoriteVideos = (userId: Id) => request.get(`/user/${userId}/favorite-videos`).then(filterVideos)
 
 // ---------- 关注 ----------
 export const followUser = (followId: Id, userId: Id) =>

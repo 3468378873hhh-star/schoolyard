@@ -1,5 +1,36 @@
 # 变更记录
 
+## v3.0.3（2026-12-29）
+
+- 文章去卡通化：41 篇种子文章封面全部由卡通 SVG 插画换成 Pexels 真实照片（960×540 裁切压缩、自托管本站、base64 分片构建还原，来源清单见 frontend/public/covers/articles/README.md）；首页横幅与视频兜底封面同步换真实照片，删除全部场景 SVG，前端按标题映射兜底（后端旧数据未迁移时也显示新封面）。
+- 内容趣味化：最早三篇模板文（我的大学生活/Vue3学习笔记/Java后端开发入门）改写为真实校园口吻；新增三篇有趣选题（选课抢课作战室、操场晚霞收集者、校门口夜市地图），种子幂等迁移按标题精确更新/插入，不触碰用户文章。
+
+## v3.0.2（2026-12-29）
+
+- 视频区去卡通化：下线全部动画/外链种子视频（Big Buck Bunny、Elephants Dream、Sintel、Tears of Steel、W3C/MDN 示例、archive.org 旧片），data.sql 幂等删除关联与视频行，前端 API 层兜底过滤。
+- 新增 8 条 YouTube 真实拍摄视频（CC BY 授权，yt-dlp 核验 license）：灰猫、滑板、城市延时、狗狗、香港夜晚街头篮球、手冲咖啡、海浪、小动物；下载转码自托管本站，无音轨素材配原创背景音乐、篮球/海浪保留原声，封面为真实帧编辑式排版。
+
+## v3.0.1（2026-12-29）
+
+视频声音与封面修复（用户反馈：视频没有声音、封面太垃圾）：
+
+- 根因（ffprobe 实测）：cat-playing/campus-students 无音轨，latte-art 音轨
+  为静音（-91dB），skateboard-trick 有原声但偏小（mean -21.9dB）；封面为
+  VideoCard 按 id 随机取场景 SVG，与视频内容无关。
+- 声音：猫（音乐盒治愈风）/校园（轻快拨弦）/拉花（爵士钢琴风）合成原创
+  背景音乐音轨（程序合成、无第三方版权），滑板保留原声 loudnorm 响度归一；
+  四条均为 AAC 音轨，mean 音量 -13.6~-19.7dB。播放器原生 controls，
+  点击播放有声、静音/音量可调（无自动播放）。
+- 封面：抽取每条视频最佳帧做 1280×720 编辑式封面（柠檬绿胶囊徽章、
+  大标题排版、时长徽章，与 v3.0 主题统一），自托管
+  frontend/public/covers/videos/，base64 分片 + gen-covers.mjs 构建还原。
+- 后端：videos 新增 cover_image 列（schema.sql + SchemaMigrator 幂等补齐
+  并回填四条种子封面，data.sql 同步 UPDATE）；Video.coverImage 以
+  exist=false + fillVideos 原生 SQL 填充；前端 videoCover() 优先
+  coverImage、自托管 url 映射兜底（旧后端未部署时封面也生效），
+  VideoCard 与播放器 poster 使用新封面。
+- 视频 base64 分片与 manifest 按新文件重新生成（合计约 7.5MB）。
+
 ## v3.0.0（2026-12-29）
 
 主题改版「编辑式刊物 × 极简网格 × 胶囊 UI × 深浅双模」，纯前沿现代风，

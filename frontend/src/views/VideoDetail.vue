@@ -30,6 +30,7 @@
               :src="streamUrl"
               controls
               playsinline
+              :poster="posterUrl || undefined"
               preload="metadata"
               @loadedmetadata="onLoadedMetadata"
               @error="onPlayError"
@@ -185,7 +186,7 @@ import {
   followUser,
   unfollowUser
 } from '../api/social'
-import { getCurrentUser, formatCount, formatTime, formatDuration, gradientStyle, buildCommentTree, copyToClipboard } from '../utils'
+import { getCurrentUser, formatCount, formatTime, formatDuration, gradientStyle, buildCommentTree, copyToClipboard, videoCover } from '../utils'
 
 const route = useRoute()
 const router = useRouter()
@@ -230,6 +231,7 @@ const streamUrl = computed(() => {
   const url = String(video.value.url || '')
   return url.startsWith('/') ? url : `/api/video/stream/${video.value.id}`
 })
+const posterUrl = computed(() => videoCover(video.value))
 const commentTree = computed(() => buildCommentTree(comments.value))
 
 const loadVideo = async (id) => {

@@ -64,8 +64,8 @@
           <span class="reading-time">📖 约 {{ readingMinutes }} 分钟 · {{ wordCount }} 字</span>
         </div>
 
-        <div v-if="article.coverImage && !coverFailed" class="article-cover">
-          <img :src="resolveMediaUrl(article.coverImage)" :alt="article.title" loading="eager" decoding="async" @error="coverFailed = true" />
+        <div v-if="articleCover(article) && !coverFailed" class="article-cover">
+          <img :src="resolveMediaUrl(articleCover(article))" :alt="article.title" loading="eager" decoding="async" @error="coverFailed = true" />
         </div>
         <div v-else class="article-cover cover-fallback" :style="gradientStyle(article.coverGradient, article.id)">
           <span class="cover-fallback-letter">{{ (article.title || '文').charAt(0) }}</span>
@@ -236,7 +236,7 @@ import {
   unfollowUser,
   getFollowStatus
 } from '../api/social'
-import { getCurrentUser, formatCount, formatDate, buildCommentTree, copyToClipboard, gradientStyle, sanitizeHtml, resolveMediaUrl } from '../utils'
+import { getCurrentUser, formatCount, formatDate, buildCommentTree, copyToClipboard, gradientStyle, sanitizeHtml, resolveMediaUrl, articleCover } from '../utils'
 
 const route = useRoute()
 const router = useRouter()

@@ -1,7 +1,7 @@
 <template>
   <router-link :to="`/video/${video.id}`" class="video-card" :class="{ short }">
     <div class="video-cover" :style="gradientStyle(video.coverGradient, video.id)">
-      <img v-if="!coverFailed" :src="sceneCover" alt="" class="cover-img" loading="lazy" decoding="async" @error="coverFailed = true" />
+      <img v-if="!coverFailed" :src="sceneCover" alt="" class="cover-img" loading="eager" decoding="async" @error="coverFailed = true" />
       <span class="play-icon">▶</span>
       <span v-if="isShort" class="short-badge">⚡ Shorts</span>
       <span v-if="durationText" class="duration-badge">{{ durationText }}</span>
@@ -25,7 +25,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import UserAvatar from './UserAvatar.vue'
-import { gradientStyle, formatCount, formatTime, formatDuration, highlightKeyword } from '../utils'
+import { gradientStyle, formatCount, formatTime, formatDuration, highlightKeyword, videoCover } from '../utils'
 
 const props = defineProps({
   video: { type: Object, required: true },
@@ -35,8 +35,8 @@ const props = defineProps({
 
 const router = useRouter()
 const coverFailed = ref(false)
-const SCENE_COVERS = ['entertainment', 'music', 'sunset', 'campus', 'sports', 'life', 'coffee', 'library']
-const sceneCover = computed(() => `/covers/${SCENE_COVERS[Math.abs(Number(props.video.id) || 0) % SCENE_COVERS.length]}.svg`)
+const SCENE_COVERS = ['campus-life', 'coding-playlist', 'sunset-collection', 'night-run', 'canteen-review', 'library-seat', 'weekend-routes', 'campus-cat']
+const sceneCover = computed(() => videoCover(props.video) || `/covers/articles/${SCENE_COVERS[Math.abs(Number(props.video.id) || 0) % SCENE_COVERS.length]}.jpg`)
 const isShort = computed(() => props.short || props.video.isShort === 1 || props.video.isShort === true)
 const durationText = computed(() => formatDuration(props.video.duration))
 const titleHtml = computed(() => highlightKeyword(props.video.title || '', props.keyword))
