@@ -93,10 +93,13 @@ public class AuthService {
         response.addHeader("Set-Cookie", cookie.toString());
     }
 
-    /** 清除登录 Cookie（退出登录/密码重置后可调用） */
-    public void clearAuthCookie(HttpServletResponse response) {
+    /** 清除登录 Cookie（退出登录时调用；属性与写入时一致，确保浏览器真正删除） */
+    public void clearAuthCookie(HttpServletRequest request, HttpServletResponse response) {
+        boolean secure = request != null && (request.isSecure()
+                || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto")));
         response.addHeader("Set-Cookie",
-                COOKIE_NAME + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+                COOKIE_NAME + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+                        + (secure ? "; Secure" : ""));
     }
 
     /**

@@ -5,15 +5,18 @@
       <form @submit.prevent="handleLogin" class="login-form">
         <div class="form-item">
           <label>用户名</label>
-          <input v-model="username" type="text" placeholder="请输入用户名" class="form-input" />
+          <input v-model="username" type="text" placeholder="请输入用户名" class="form-input"
+            autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
         </div>
         <div class="form-item">
           <label>密码</label>
-          <input v-model="password" type="password" placeholder="请输入密码" class="form-input" />
+          <input v-model="password" type="password" placeholder="请输入密码" class="form-input"
+            autocomplete="current-password" />
         </div>
         <button type="submit" class="login-btn" :disabled="loggingIn">
-          {{ loggingIn ? '登录中…' : '登录' }}
+          {{ loggingIn ? (slowHint ? '服务器唤醒中，请稍候…' : '登录中…') : '登录' }}
         </button>
+        <p v-if="loggingIn && slowHint" class="slow-hint">后端休眠后首次唤醒可能需要约 1 分钟，请不要重复点击</p>
       </form>
       <div class="register-link">
         <span>还没有账号？</span>
@@ -24,23 +27,31 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 // ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
-import { login } from '../api/user'
+import { login, warmUpBackend } from '../api/user'
 
 const router = useRouter()
 const username = ref('')
 const password = ref('')
 const loggingIn = ref(false)
+const slowHint = ref(false)
+
+// 打开登录页就预热后端：填表单期间完成冷启动唤醒（v2.8.1）
+onMounted(warmUpBackend)
 
 const handleLogin = async () => {
   if (loggingIn.value) return
+  // 去掉首尾空格：手机键盘/自动填充常带空格，此前会直接报用户名或密码错误
+  username.value = username.value.trim()
   if (!username.value || !password.value) {
     ElMessage.warning('请输入用户名和密码')
     return
   }
   loggingIn.value = true
+  slowHint.value = false
+  const slowTimer = window.setTimeout(() => { slowHint.value = true }, 4000)
 
   try {
     const res = await login({
@@ -62,7 +73,9 @@ const handleLogin = async () => {
     console.error('登录失败:', err)
     // 请求失败 toast 由拦截器统一提示
   } finally {
+    window.clearTimeout(slowTimer)
     loggingIn.value = false
+    slowHint.value = false
   }
 }
 
@@ -83,7 +96,7 @@ const goToRegister = () => {
   width: min(400px, calc(100vw - 28px));
   background: var(--md-surface-container-low);
   border: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
-  padding: 40px;
+  padding: clamp(24px, 6vw, 40px);
   border-radius: var(--md-radius-xl);
   box-shadow: var(--md-shadow-2);
 }
@@ -119,7 +132,7 @@ const goToRegister = () => {
   color: var(--md-on-surface);
   min-height: var(--md-touch);
   border-radius: var(--md-radius-md);
-  font-size: 14px;
+  font-size: 16px;
   transition: border-color 0.3s;
 }
 
@@ -148,6 +161,13 @@ const goToRegister = () => {
 .login-btn:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.slow-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
 }
 
 .register-link {

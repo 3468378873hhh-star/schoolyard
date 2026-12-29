@@ -31,17 +31,20 @@ import { getCurrentUser } from '../utils/index.ts'
 
 const route = useRoute()
 const unreadCount = ref(0)
+// 登录态用响应式 ref 持有并在路由变化时刷新（v2.8.1）：此前 computed 直接读
+// localStorage 无响应式依赖，登录成功后底栏「我的/发布」仍跳登录页，必须刷新才好
+const currentUser = ref(getCurrentUser())
 let pollTimer = null
 
 const isActive = (prefix) => (prefix === '/' ? route.path === '/' : route.path.startsWith(prefix))
-const profilePath = computed(() => {
-  const user = getCurrentUser()
-  return user ? `/channel/${user.id}` : '/login'
-})
-const publishPath = computed(() => (getCurrentUser() ? '/write' : '/login'))
+const profilePath = computed(() =>
+  currentUser.value ? `/channel/${currentUser.value.id}` : '/login'
+)
+const publishPath = computed(() => (currentUser.value ? '/write' : '/login'))
 
 const loadUnread = async () => {
-  const user = getCurrentUser()
+  currentUser.value = getCurrentUser()
+  const user = currentUser.value
   if (!user) {
     unreadCount.value = 0
     return

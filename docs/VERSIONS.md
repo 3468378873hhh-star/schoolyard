@@ -10,6 +10,7 @@
 
 | 版本 | 日期 (Asia/Shanghai) | Commit | 主要变更 | 源码包 |
 |---|---|---|---|---|
+| v2.8.1 | 2026-12-29 | 待推送 | 登录/注册修复（冷启动超时放宽+预热唤醒提示、移动注册表单溢出、输入去空格/自动填充、注册即登录、移动底栏登录态即时刷新、退出清 Cookie） | campus-blog-v2.8.1.zip |
 | v2.8.0 | 2026-12-26 | [3633f90](https://github.com/3468378873hhh-star/schoolyard/commit/3633f90a440cf0ad5e6ab0e215264ede4540c5e1) | PC/移动双端分离（同域名双布局：设备判定+手动切换记偏好、移动独立顶栏/底栏、单列信息流与底部 sheet、按端懒加载） | campus-blog-v2.8.0.zip |
 | v2.7.1 | 2026-12-26 | [bca30ac](https://github.com/3468378873hhh-star/schoolyard/commit/bca30acdded2bdecb1d7f3630fb7ed41ade76324) | 验收修复（未知路径 404 兜底页 + /moments 别名跳 /feed；首页标签统计改真实标签数） | campus-blog-v2.7.1.zip |
 | v2.7.0 | 2026-12-25 | [6259e31](https://github.com/3468378873hhh-star/schoolyard/commit/6259e316d208d7abee866c5a3cd278b5c4a31fc5) | GitHub 研究落地（封面真实上传+存储抽象/命令面板搜索/评论点赞排序置顶草稿/卡片层级/通知分组未读与直达高亮，见 docs/RESEARCH-github.md） | campus-blog-v2.7.0.zip |

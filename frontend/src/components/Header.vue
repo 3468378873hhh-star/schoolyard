@@ -77,6 +77,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getCategories } from '../api/category'
 import { getUnreadCount } from '../api/social'
+import { logout as logoutApi } from '../api/user'
 import { getCurrentUser } from '../utils/index.ts'
 import UserAvatar from './UserAvatar.vue'
 import { toggleViewMode } from '../utils/device.ts'
@@ -156,7 +157,9 @@ const openPalette = () => {
   window.dispatchEvent(new CustomEvent('open-command-palette'))
 }
 
-const logout = () => {
+const logout = async () => {
+  // 先通知后端清除登录 Cookie（v2.8.1），失败也照常清本地状态
+  try { await logoutApi() } catch { /* 静默 */ }
   localStorage.removeItem('user')
   currentUser.value = null
   unreadCount.value = 0

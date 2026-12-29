@@ -55,7 +55,8 @@ public class UserController {
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> params,
                                                      HttpServletRequest request,
                                                      HttpServletResponse response) {
-        String username = params.get("username");
+        // 去首尾空格（v2.8.1）：手机键盘/自动填充常带空格，此前直接报用户名或密码错误
+        String username = params.get("username") == null ? null : params.get("username").trim();
         String password = params.get("password");
 
         Map<String, Object> result = new HashMap<>();
@@ -84,6 +85,20 @@ public class UserController {
             result.put("message", "用户名或密码错误");
         }
 
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 退出登录（v2.8.1）：清除登录 Cookie。此前前端退出只删 localStorage，
+     * Cookie 仍有效 7 天，服务端登录态并未真正退出（换账号/共用设备有隐患）。
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, Object>> logout(HttpServletRequest request,
+                                                      HttpServletResponse response) {
+        authService.clearAuthCookie(request, response);
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("message", "已退出登录");
         return ResponseEntity.ok(result);
     }
 

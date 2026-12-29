@@ -27,6 +27,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { logout as logoutApi } from '../../api/user'
 
 const router = useRouter()
 const route = useRoute()
@@ -44,7 +45,8 @@ watch(() => route.fullPath, (newPath) => {
   currentRoute.value = newPath
 })
 
-const logout = () => {
+const logout = async () => {
+  try { await logoutApi() } catch { /* 静默 */ }
   localStorage.removeItem('user')
   router.push('/login')
 }

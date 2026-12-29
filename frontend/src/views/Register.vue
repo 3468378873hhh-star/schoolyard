@@ -8,7 +8,8 @@
           <input 
             v-model="form.username" 
             type="text" 
-            placeholder="请输入用户名（3-20个字符，只能包含字母、数字和下划线）" 
+            placeholder="请输入用户名（3-20个字符，只能包含字母、数字和下划线）"
+            autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" 
             class="form-input"
             @blur="validateUsername"
             :class="{ 'error': errors.username }"
@@ -23,7 +24,8 @@
           <input 
             v-model="form.email" 
             type="email" 
-            placeholder="请输入电子邮箱" 
+            placeholder="请输入电子邮箱"
+            autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" 
             class="form-input"
             @blur="validateEmail"
             :class="{ 'error': errors.email }"
@@ -38,7 +40,8 @@
           <input 
             v-model="form.password" 
             type="password" 
-            placeholder="请输入密码（6-30个字符，必须包含大小写字母和数字）" 
+            placeholder="请输入密码（6-30个字符）"
+            autocomplete="new-password" 
             class="form-input"
             @blur="validatePassword"
             :class="{ 'error': errors.password }"
@@ -63,7 +66,8 @@
           <input 
             v-model="form.confirmPassword" 
             type="password" 
-            placeholder="请再次输入密码" 
+            placeholder="请再次输入密码"
+            autocomplete="new-password" 
             class="form-input"
             @blur="validateConfirmPassword"
             :class="{ 'error': errors.confirmPassword }"
@@ -72,9 +76,11 @@
         </div>
 
         <button type="submit" class="register-btn" :disabled="isSubmitting">
-          <span v-if="isSubmitting">注册中...</span>
+          <span v-if="isSubmitting">{{ slowHint ? '服务器唤醒中，请稍候…' : '注册中...' }}</span>
           <span v-else>立即注册</span>
         </button>
+
+        <p v-if="isSubmitting && slowHint" class="slow-hint">后端休眠后首次唤醒可能需要约 1 分钟，请不要重复点击</p>
 
         <div class="login-link">
           <span>已有账号？</span>
@@ -86,13 +92,17 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 // ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
-import { register } from '../api/user'
+import { register, warmUpBackend } from '../api/user'
 
 const router = useRouter()
 const isSubmitting = ref(false)
+const slowHint = ref(false)
+
+// 打开注册页就预热后端：填表单期间完成冷启动唤醒（v2.8.1）
+onMounted(warmUpBackend)
 const usernameStatus = ref('')
 const emailStatus = ref('')
 
@@ -111,6 +121,7 @@ const errors = reactive({
 })
 
 const validateUsername = () => {
+  form.username = form.username.trim()
   if (!form.username) {
     errors.username = '用户名不能为空'
     return false
@@ -128,6 +139,7 @@ const validateUsername = () => {
 }
 
 const validateEmail = () => {
+  form.email = form.email.trim()
   if (!form.email) {
     errors.email = '邮箱不能为空'
     return false
@@ -147,10 +159,6 @@ const validatePassword = () => {
   }
   if (form.password.length < 6 || form.password.length > 30) {
     errors.password = '密码长度必须在6-30个字符之间'
-    return false
-  }
-  if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(form.password)) {
-    errors.password = '密码必须包含至少一个大写字母、一个小写字母和一个数字'
     return false
   }
   errors.password = ''
@@ -212,13 +220,16 @@ const handleRegister = async () => {
   if (!validateForm()) return
 
   isSubmitting.value = true
-  
+  slowHint.value = false
+  const slowTimer = window.setTimeout(() => { slowHint.value = true }, 4000)
+
   try {
     const res = await register(form)
     
     if (res.success) {
-      ElMessage.success('注册成功！请登录')
-      router.push('/login')
+      if (res.data) localStorage.setItem('user', JSON.stringify(res.data))
+      ElMessage.success('注册成功，已自动登录')
+      router.push('/')
     } else {
       if (res.errors) {
         Object.keys(res.errors).forEach(key => {
@@ -240,7 +251,9 @@ const handleRegister = async () => {
     }
     // 其余请求失败 toast 由拦截器统一提示
   } finally {
+    window.clearTimeout(slowTimer)
     isSubmitting.value = false
+    slowHint.value = false
   }
 }
 
@@ -255,13 +268,13 @@ const goToLogin = () => {
   justify-content: center;
   align-items: center;
   min-height: 70vh;
-  padding: 20px;
+  padding: 20px 14px;
 }
 
 .register-container {
-  width: 450px;
+  width: min(450px, 100%);
   background: var(--md-surface-container-low);
-  padding: 40px;
+  padding: clamp(24px, 6vw, 40px);
   border-radius: 15px;
   box-shadow: 0 5px 30px rgba(0, 0, 0, 0.1);
 }
@@ -295,7 +308,7 @@ const goToLogin = () => {
   padding: 12px 15px;
   border: 1px solid var(--md-outline-variant);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 16px;
   transition: border-color 0.3s, box-shadow 0.3s;
 }
 
@@ -392,6 +405,13 @@ const goToLogin = () => {
 .register-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.slow-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
 }
 
 .login-link {

@@ -31,6 +31,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public User register(RegisterRequest request) {
+        // 去首尾空格（v2.8.1）：与登录侧一致，避免带空格注册后登不进来/邮箱判重漏检
+        request.setUsername(request.getUsername().trim());
+        request.setEmail(request.getEmail().trim());
         if (getBaseMapper().countByUsername(request.getUsername()) > 0) {
             throw new RuntimeException("用户名已存在");
         }

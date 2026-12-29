@@ -1,8 +1,33 @@
 import request from './request'
 import type { Id, Payload } from './types'
 
+// 登录/注册单独放宽超时（v2.8.1）：免费档后端闲置后冷启动唤醒可达 1–2 分钟，
+// 此前统一 30s 超时会在后端醒来前先报「网络连接失败」，PC/手机都中招。
+// 登录/注册往往是用户打开站点后的第一个写请求，最容易撞上冷启动。
+const AUTH_TIMEOUT = 120000
+
 export const login = (data: Payload) => {
-  return request.post('/user/login', data)
+  return request.post('/user/login', data, { timeout: AUTH_TIMEOUT })
+}
+
+/** 退出登录：通知后端清除登录 Cookie（此前只清 localStorage，Cookie 仍有效 7 天） */
+export const logout = () => {
+  return request.post('/user/logout', undefined, {
+    timeout: AUTH_TIMEOUT,
+    // 退出失败不打扰用户：本地登录态照常清除
+    skipErrorToast: true
+  } as never)
+}
+
+/**
+ * 登录/注册页打开时预热后端（v2.8.1）：打一个免限流的轻量读接口把
+ * 休眠中的后端唤醒，用户填表单的这段时间正好完成冷启动，
+ * 点提交时不再干等。失败静默，不影响表单使用。
+ */
+export const warmUpBackend = () => {
+  request
+    .get('/category', { timeout: AUTH_TIMEOUT, skipErrorToast: true } as never)
+    .catch(() => {})
 }
 
 export const getUserById = (id: Id) => {
@@ -10,7 +35,7 @@ export const getUserById = (id: Id) => {
 }
 
 export const register = (data: Payload) => {
-  return request.post('/user/register', data)
+  return request.post('/user/register', data, { timeout: AUTH_TIMEOUT })
 }
 
 export const uploadAvatar = (file: File) => {

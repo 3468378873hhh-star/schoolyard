@@ -4,7 +4,11 @@ import type { ApiResponse } from './types'
 
 const instance = axios.create({
   baseURL: '/api',
-  timeout: 30000
+  timeout: 30000,
+  // 登录态是 HttpOnly Cookie（同源 /api 代理下发，SameSite=Lax）：
+  // 显式声明携带凭据，避免将来 baseURL 变化时浏览器默认不带 Cookie 导致
+  // 「登录成功却处处提示请先登录」。
+  withCredentials: true
 })
 
 /**
@@ -66,7 +70,9 @@ instance.interceptors.response.use(
       const serverMessage = error?.response?.data?.message as string | undefined
       let message = serverMessage
       if (!message) {
-        if (!error?.response) message = '网络连接失败，请检查网络后重试'
+        // 超时多半是免费档后端冷启动唤醒（可达 1–2 分钟），与断网区分提示
+        if (error?.code === 'ECONNABORTED') message = '服务器响应超时（可能正在唤醒），请稍后重试'
+        else if (!error?.response) message = '网络连接失败，请检查网络后重试'
         else if (status === 404) message = '请求的接口不存在'
         else if (status === 401 || status === 403) message = '登录状态已失效，请重新登录'
         else if (status != null && status >= 500) message = '服务器开小差了，请稍后再试'
