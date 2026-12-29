@@ -19,8 +19,10 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080
-# JVM 调优（v2.2.0，Render 免费档 512MB）：堆上限 384m 给堆外（元空间/线程栈/直接内存）留 ~128m；
+# JVM 调优（v3.0.4 修订，Render 免费档 512MB）：此前 Xmx384m+MaxMetaspaceSize128m 上限之和
+# 已等于容器上限，未给代码缓存/线程栈/直接内存留余量，启动期内存峰值有被 OOM Kill 风险；
+# 现堆 288m + 元空间 112m + 代码缓存 64m + 直接内存 64m + 线程栈 512k，各项上限留有余量；
 # SerialGC 在小堆下开销最低（无并发 GC 线程与记忆集，省内存），校园站并发低、停顿可接受，
 # 比默认 G1 更适合 512MB；MaxMetaspaceSize 防元空间无限涨挤爆容器；
 # egd 用 urandom 避免熵不足时启动卡顿（BCrypt/SSL 随机数）。
-ENTRYPOINT ["java", "-Xms128m", "-Xmx384m", "-XX:+UseSerialGC", "-XX:MaxMetaspaceSize=128m", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Xms128m", "-Xmx288m", "-XX:+UseSerialGC", "-XX:MaxMetaspaceSize=112m", "-XX:ReservedCodeCacheSize=64m", "-XX:MaxDirectMemorySize=64m", "-Xss512k", "-XX:+ExitOnOutOfMemoryError", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

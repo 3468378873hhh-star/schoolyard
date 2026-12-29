@@ -1,5 +1,10 @@
 # 变更记录
 
+## v3.0.4（2026-12-29）
+
+- 后端部署修复：新增 GET /api/health 健康检查（不查数据库，Render healthCheckPath 改为 /api/health，RateLimitFilter 放行），避免部署期探活打 /api/category 查库超时判失败回滚。
+- JVM 内存下调（Xmx288m、MaxMetaspaceSize112m 等），为 Render 免费档 512MB 留余量，避免启动峰值被系统杀掉。
+
 ## v3.0.3（2026-12-29）
 
 - 文章去卡通化：41 篇种子文章封面全部由卡通 SVG 插画换成 Pexels 真实照片（960×540 裁切压缩、自托管本站、base64 分片构建还原，来源清单见 frontend/public/covers/articles/README.md）；首页横幅与视频兜底封面同步换真实照片，删除全部场景 SVG，前端按标题映射兜底（后端旧数据未迁移时也显示新封面）。

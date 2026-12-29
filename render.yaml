@@ -11,7 +11,7 @@ services:
     plan: free
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/category
+    healthCheckPath: /api/health
     envVars:
       # 形如 jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/campus_blog?useUnicode=true&characterEncoding=utf8&useSSL=true&serverTimezone=Asia/Shanghai
       - key: DB_URL

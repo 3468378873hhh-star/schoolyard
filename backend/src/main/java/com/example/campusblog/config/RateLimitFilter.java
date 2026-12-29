@@ -119,8 +119,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (path == null || !path.startsWith("/api/")) {
             return true;
         }
-        // 健康检查：Render 探活打 GET /api/category，豁免防误伤（该接口另有本地缓存）
-        return "GET".equalsIgnoreCase(method) && "/api/category".equals(path);
+        // 健康检查：Render 探活打 GET /api/health（v3.0.4 起不查 DB），
+        // /api/category 为旧探活路径一并豁免防误伤（该接口另有本地缓存）
+        return "GET".equalsIgnoreCase(method)
+                && ("/api/health".equals(path) || "/api/category".equals(path));
     }
 
     private String groupOf(HttpServletRequest request) {
