@@ -1,22 +1,62 @@
 {
+  "animals-playing.mp4": {
+    "size": 888462,
+    "sha256": "3aa62668dc68009d38c6eb5a05f198f07781649d2efff3fd3c75accc25acbeba",
+    "chunks": 3
+  },
+  "beach-waves.mp4": {
+    "size": 2014980,
+    "sha256": "e7e7e45a44ad2c05f7543eb5125366a3cbca45fbec888492f712cd10a3ca405e",
+    "chunks": 7
+  },
   "campus-students.mp4": {
-    "size": 1289902,
-    "sha256": "19fff854f74ecc0bd0def7cfba9d6f7f6743006a5933088e74b1129f9f5c05ca",
+    "size": 1412663,
+    "sha256": "5b589bc153ee74fc324252da2b9e2a27f51303c241339909c087afefc001a170",
     "chunks": 5
   },
   "cat-playing.mp4": {
-    "size": 2003064,
-    "sha256": "92ae474a5807791795dfc85d43b2dd9b884e687fa2d79520777abcb37be9afcf",
-    "chunks": 7
+    "size": 2308620,
+    "sha256": "853ea73ee5b8613076b7307d927287aa6cedb5f4ecd4b3de5681d4464e0d2052",
+    "chunks": 8
+  },
+  "city-timelapse.mp4": {
+    "size": 1216426,
+    "sha256": "aa80a2448cbe87fca325331ec54c95c43915e27b0bd717873fd2f7b5f686aa28",
+    "chunks": 5
+  },
+  "dogs-playing.mp4": {
+    "size": 515102,
+    "sha256": "32e23ea875ea4e833143948a01c48ac08eba9ba60778ea3101d277dbd85e2f70",
+    "chunks": 2
+  },
+  "gray-cat.mp4": {
+    "size": 557816,
+    "sha256": "1c0151063ea6499ffb97b0f968a93231be2e654e00dd1c0cf3e48aa261abe448",
+    "chunks": 2
   },
   "latte-art.mp4": {
-    "size": 632121,
-    "sha256": "aee8caf8fc5fd7a375e240e3f9ceb074623bd42787409f3a30d6c3a568090eb1",
+    "size": 740584,
+    "sha256": "34578bf121af581560d42bf4769c5011a938e65e3e3f3d87fae02ad2ed465a86",
     "chunks": 3
   },
+  "making-coffee.mp4": {
+    "size": 1174593,
+    "sha256": "6fbaafc692046e7b04e6961b03772e00b0f796f4269272799b043b41a8f2241e",
+    "chunks": 4
+  },
+  "night-basketball.mp4": {
+    "size": 1707609,
+    "sha256": "0d423ffa0cc4959aa7fa6b5d0334de12ad8bbe6b0c0529fe6b8abd1d2c05b19c",
+    "chunks": 6
+  },
   "skateboard-trick.mp4": {
-    "size": 2955914,
-    "sha256": "644e475fd7486367ed8896283b1ad0859ee62db54fd54a1726b651d4aa537b80",
-    "chunks": 10
+    "size": 3009166,
+    "sha256": "57bd4e4588592cec45903cc45ba8cef9f558a104d9eebc28485385e55b2645f8",
+    "chunks": 11
+  },
+  "skateboard.mp4": {
+    "size": 1174211,
+    "sha256": "2d7a1f7bced23517064ab37db68daaf6fd823601f231ad44194be346cae88261",
+    "chunks": 4
   }
 }
