@@ -1,0 +1,62 @@
+{
+  "animals-playing.jpg": {
+    "size": 72786,
+    "sha256": "99395979f734e213942306719da8ac84abc03f8fac5834c4afb97eecbb5a2f4d",
+    "chunks": 1
+  },
+  "beach-waves.jpg": {
+    "size": 80430,
+    "sha256": "eb317f0c831a421d3e59486648ae8f4bf69e666a1fad75171c491c9721cbd72d",
+    "chunks": 1
+  },
+  "campus-students.jpg": {
+    "size": 120523,
+    "sha256": "9531c00dacf5490f2032dcf63a77993b1f2dcb601dfde7f859693237f8ba768f",
+    "chunks": 1
+  },
+  "cat-playing.jpg": {
+    "size": 84583,
+    "sha256": "bf3f678a0e378959de404721b1a109c188947c166a013170f55543c7d044cbb0",
+    "chunks": 1
+  },
+  "city-timelapse.jpg": {
+    "size": 105581,
+    "sha256": "978b7ae9a97ae638190edd8978f4be7d3fdb262cf0fad793edab272e98cfdc4c",
+    "chunks": 1
+  },
+  "dogs-playing.jpg": {
+    "size": 141253,
+    "sha256": "44a0a4a87ac8cccc010b13ad34a1e23c3c1294d857e22ae499d990a878a767db",
+    "chunks": 1
+  },
+  "gray-cat.jpg": {
+    "size": 83181,
+    "sha256": "543d1723e0859c4dcbe3db0532b4ef34af2da4cde1442176a763c7f23b0308a9",
+    "chunks": 1
+  },
+  "latte-art.jpg": {
+    "size": 81650,
+    "sha256": "9c76a6c39d92d7dcbe0ca087919be5c4d3b86c566a0f9c50345affe57e41351e",
+    "chunks": 1
+  },
+  "making-coffee.jpg": {
+    "size": 62068,
+    "sha256": "6605ed0ad716ae7ae00f7b3f0f27552384713f197cfc4f02bbf72a44ed025f5d",
+    "chunks": 1
+  },
+  "night-basketball.jpg": {
+    "size": 121290,
+    "sha256": "b2790c279aced7a36e7a163ea4d026268772b24f88e9e7dea27405467d01b1d1",
+    "chunks": 1
+  },
+  "skateboard-trick.jpg": {
+    "size": 214831,
+    "sha256": "6b979ccf68b69244fe1673240264e24b6ed4b34372cc42f4a282e61d45a0ee72",
+    "chunks": 1
+  },
+  "skateboard.jpg": {
+    "size": 118862,
+    "sha256": "36fd9060c5ca40125ac2cc616122a36cd09976085fbbe69570dbea0a22d0f169",
+    "chunks": 1
+  }
+}
