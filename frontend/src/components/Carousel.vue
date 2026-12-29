@@ -140,7 +140,7 @@ onUnmounted(() => {
 .carousel-track {
   position: relative;
   width: 100%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: radial-gradient(560px 300px at 88% -20%, rgba(198,242,78,0.55), transparent 60%), radial-gradient(480px 280px at -10% 115%, rgba(94,234,212,0.35), transparent 60%), linear-gradient(135deg, #17171a 0%, #23231c 100%);
 }
 
 .carousel-slide {
@@ -195,7 +195,7 @@ onUnmounted(() => {
   border-radius: 50%;
   cursor: pointer;
   font-size: 32px;
-  color: #333;
+  color: var(--v3-ink);
   opacity: 0;
   transition: opacity 0.3s;
   z-index: 10;

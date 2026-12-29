@@ -116,7 +116,7 @@ const formatDate = (dateStr) => {
   font-size: 28px;
   margin-bottom: 30px;
   padding-bottom: 15px;
-  border-bottom: 2px solid #667eea;
+  border-bottom: 2px solid var(--v3-ink);
 }
 
 .articles-list {
@@ -163,12 +163,12 @@ const formatDate = (dateStr) => {
 
 .article-title {
   font-size: 18px;
-  color: #333;
+  color: var(--v3-ink);
   margin-bottom: 10px;
 }
 
 .article-summary {
-  color: #666;
+  color: var(--v3-muted);
   font-size: 14px;
   line-height: 1.6;
   margin-bottom: 15px;
@@ -181,14 +181,14 @@ const formatDate = (dateStr) => {
 .article-meta {
   display: flex;
   gap: 15px;
-  color: #999;
+  color: var(--v3-muted);
   font-size: 13px;
 }
 
 .empty-tip {
   text-align: center;
   padding: 50px;
-  color: #999;
+  color: var(--v3-muted);
 }
 .cover-gradient {
   display: flex;
@@ -200,4 +200,12 @@ const formatDate = (dateStr) => {
   font-weight: 700;
   color: rgba(255, 255, 255, 0.85);
 }
+
+/* v3.0.0 */
+.category-page { max-width: 960px; }
+.category-title { font-size: clamp(32px, 5vw, 48px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.15; border-bottom: 1px solid var(--v3-line); padding-bottom: 20px; }
+.article-card { border: 1px solid var(--v3-line); border-radius: 24px; box-shadow: none; background: var(--v3-card); }
+.article-card:hover { border-color: var(--v3-ink); box-shadow: var(--md-shadow-2); }
+.article-title { font-weight: 900; letter-spacing: -0.015em; }
+
 </style>

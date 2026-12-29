@@ -1,6 +1,6 @@
 <template>
   <div class="search-box" ref="rootRef">
-    <span class="search-icon">🔍</span>
+    <span class="search-icon" aria-hidden="true">⌕</span>
     <input
       v-model="keyword"
       type="text"
@@ -15,7 +15,7 @@
     <button class="search-submit" @click="submit">搜索</button>
     <ul v-if="showSuggest && suggestions.length" class="suggest-list">
       <li v-for="item in suggestions" :key="item" @mousedown.prevent="pick(item)">
-        <span class="suggest-icon">🔍</span>{{ item }}
+        <span class="suggest-icon" aria-hidden="true">⌕</span>{{ item }}
       </li>
     </ul>
   </div>
@@ -113,90 +113,40 @@ watch(() => props.modelValue, (v) => {
 </script>
 
 <style scoped>
+
 .search-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 56px;
-  background: var(--md-surface-container-lowest);
-  border: 1px solid var(--md-outline-variant);
-  border-radius: var(--md-radius-full);
-  padding: 4px 4px 4px 20px;
-  box-shadow: var(--md-shadow-1);
+  position: relative; display: flex; align-items: center; gap: 6px; min-height: 58px;
+  background: var(--v3-card); border: 1px solid var(--v3-line); border-radius: 999px;
+  padding: 5px 5px 5px 22px;
   transition: border-color var(--md-motion-fast), box-shadow var(--md-motion-fast);
 }
-.search-box:hover { border-color: var(--md-outline); }
-.search-box:focus-within {
-  border-color: var(--md-primary);
-  box-shadow: var(--md-focus-ring), var(--md-shadow-2);
-}
-.search-icon {
-  flex: none;
-  font-size: 15px;
-}
+.search-box:hover { border-color: var(--v3-ink); }
+.search-box:focus-within { border-color: var(--v3-ink); box-shadow: var(--md-focus-ring); }
+.search-icon { flex: none; font-size: 20px; color: var(--v3-muted); line-height: 1; }
 .search-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: 15px;
-  color: var(--md-on-surface);
-  min-height: var(--md-touch);
-  padding: 8px 4px;
-  font-family: inherit;
+  flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+  font-size: 15px; color: var(--v3-ink); min-height: 44px; padding: 8px 4px; font-family: inherit;
 }
-.search-input::placeholder {
-  color: var(--md-on-surface-variant);
-}
+.search-input::placeholder { color: var(--v3-muted); }
 .search-submit {
-  flex: none;
-  border: none;
-  background: var(--md-primary);
-  color: var(--md-on-primary);
-  font-size: 14px;
-  font-weight: 600;
-  min-height: var(--md-touch);
-  padding: 10px 26px;
-  border-radius: var(--md-radius-full);
-  cursor: pointer;
-  transition: box-shadow var(--md-motion-fast), transform var(--md-motion-fast);
+  flex: none; border: none; background: var(--v3-ink); color: var(--v3-bg);
+  font-size: 14px; font-weight: 800; min-height: 46px; padding: 11px 28px;
+  border-radius: 999px; cursor: pointer; font-family: inherit;
+  transition: transform var(--md-motion-fast), background-color var(--md-motion-fast), color var(--md-motion-fast);
 }
-.search-submit:hover { box-shadow: var(--md-shadow-glow); }
+.search-submit:hover { background: var(--v3-accent); color: #111110; }
 .search-submit:active { transform: scale(0.96); }
 .suggest-list {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  list-style: none;
-  background: var(--md-surface-container-lowest);
-  border: 1px solid var(--md-outline-variant);
-  border-radius: var(--md-radius-xl);
-  box-shadow: var(--md-shadow-3);
-  animation: card-in var(--md-motion) var(--md-ease-out) both;
-  overflow: hidden;
-  z-index: 60;
-  padding: 6px;
+  position: absolute; top: calc(100% + 8px); left: 0; right: 0; list-style: none;
+  background: var(--v3-card); border: 1px solid var(--v3-line); border-radius: 20px;
+  box-shadow: var(--md-shadow-3); animation: card-in var(--md-motion) var(--md-ease-out) both;
+  overflow: hidden; z-index: 60; padding: 6px;
 }
 .suggest-list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: var(--md-touch);
-  padding: 10px 14px;
-  border-radius: var(--md-radius-md);
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--md-on-surface);
+  display: flex; align-items: center; gap: 10px; min-height: 44px;
+  padding: 10px 14px; border-radius: 12px; cursor: pointer; font-size: 14px; color: var(--v3-ink);
 }
-.suggest-list li:hover {
-  background: var(--md-state-hover-neutral);
-}
-.suggest-list li:active { background: var(--md-state-press); }
-.suggest-icon {
-  font-size: 12px;
-  opacity: 0.6;
-}
+.suggest-list li:hover { background: var(--v3-soft); }
+.suggest-icon { font-size: 15px; color: var(--v3-muted); }
+
 </style>

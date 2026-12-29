@@ -589,3 +589,134 @@ WHERE title IN (
   '群面无领导小组讨论，到底在考察什么',
   '拿到offer之后：签三方前要确认的细节'
 );
+
+-- ================= v3.0.0 有趣内容增量（幂等，线上生效方式见下） =================
+-- data.sql 由 spring.sql.init.mode=always 在后端每次启动时执行，全部语句按
+-- 标题/URL 判重（WHERE NOT EXISTS / INSERT IGNORE），已部署数据库在后端
+-- 重新部署或重启后自动增量插入新文章/视频，重复启动不重复、不覆盖用户数据。
+INSERT IGNORE INTO tags (name, color, status) VALUES
+('校园猫', '#111110', 1), ('冷知识', '#5a7d00', 1), ('测评', '#0f766e', 1),
+('滑板', '#c2410c', 1), ('咖啡', '#a16207', 1), ('早八', '#be185d', 1);
+
+
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status, created_at)
+SELECT '校园猫图鉴：图书馆门口那只奶牛猫的一天', '<p>图书馆门口的奶牛猫大概是全校知名度最高的居民。早上八点，它准时出现在台阶东侧那块被太阳晒热的石板上，眯着眼，把前爪揣进怀里，谁路过都要多看它两眼。</p><p>中午十一点半，它会慢悠悠地穿过广场去食堂后门。食堂阿姨说它不讨食，就是来看看今天的菜单，顺便接受同学们的围观。有人给它起了三个名字，它一个都不认，叫哪个都不理。</p><p>傍晚是它最忙的时候：蹲在图书馆正门台阶上，像个值班的保安，看一波波人进进出出。偶尔有同学蹲下来摸它，它就把下巴抬起来，享受得理直气壮。</p><p>我们宿舍给它建了个观察记录，连续记了两周，发现它的作息比我们任何人都规律。期末周大家熬夜复习，它照常九点睡觉——这大概就是校园生活的最高境界：忙你的，我晒我的。</p>', '它上午晒太阳、中午巡逻食堂、傍晚蹲在图书馆台阶上看人来人往——跟拍了它一整天。',
+  (SELECT id FROM categories WHERE name = '校园生活'),
+  (SELECT id FROM users WHERE username = 'lili'),
+  '/covers/life.svg', 1480, 186, 0, 1, DATE_SUB(NOW(), INTERVAL 1 DAY)
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '校园猫图鉴：图书馆门口那只奶牛猫的一天');
+INSERT IGNORE INTO article_tags (article_id, tag_id)
+SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('校园猫', '校园日常') WHERE a.title = '校园猫图鉴：图书馆门口那只奶牛猫的一天';
+
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status, created_at)
+SELECT '食堂阿姨的手抖不抖？我数了三十次打菜', '<p>“阿姨手抖”是食堂传说里最经久不衰的一条。我决定认真验证一下：连续三天午饭，在同一个窗口记录三十次打菜，数勺子进盘子的次数和最后落下的肉块数。</p><p>数据说话：红烧肉平均每勺落下四到五块，抖动主要发生在勺子离开餐盘的那一下——那是把多余汤汁甩掉的标准动作，肉基本没掉。真正容易“缩水”的是带骨头的菜，块头大、容易滑。</p><p>有意思的是，排队人少的时候阿姨还会主动多给半勺，笑着说“小伙子多吃点，下午还有课吧”。人多的时候动作快，看着像抖，其实是赶时间。</p><p>结论：手不抖，传说破灭。倒是我连吃三天红烧肉，体重秤先抖了。</p>', '带着计数器去食堂蹲了三天，结论是：抖不抖取决于菜，不取决于人。',
+  (SELECT id FROM categories WHERE name = '校园生活'),
+  (SELECT id FROM users WHERE username = 'zhangwei'),
+  '/covers/coffee.svg', 1320, 154, 0, 1, DATE_SUB(NOW(), INTERVAL 2 DAY)
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '食堂阿姨的手抖不抖？我数了三十次打菜');
+INSERT IGNORE INTO article_tags (article_id, tag_id)
+SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('测评', '美食') WHERE a.title = '食堂阿姨的手抖不抖？我数了三十次打菜';
+
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status, created_at)
+SELECT '为什么下课铃一响，大家都往同一个方向跑', '<p>每节大课结束，教学楼门口都会上演同一幕：几百号人同时涌出，自动分成几股，朝食堂、宿舍、图书馆三个方向流动，几乎没人逆行。我蹲在二楼窗口观察了一周，试着总结这套“校园流体力学”。</p><p>第一股是食堂流，速度最快，因为十一点四十的窗口不用排队，十二点就要排二十分钟。第二股是宿舍流，步伐从容，他们赶的是午睡。第三股是图书馆流，人最少，但方向最坚定——他们占的是下午的座位。</p><p>最神奇的是分流点：广场中央那棵大树下，三股人流交叉却很少相撞。大家会下意识靠右、提前变道、给抱着书的人让出半个身位。这套默契没人教过，全是被人群“训练”出来的。</p><p>所以下课往同一个方向跑，不是谁在带头，是每个人的时间表在同一秒钟响了。校园的秩序感，就藏在这种不约而同里。</p>', '不是食堂的召唤，是一套运行了几十年的校园流体力学。',
+  (SELECT id FROM categories WHERE name = '校园生活'),
+  (SELECT id FROM users WHERE username = 'chenjing'),
+  '/covers/campus.svg', 1190, 132, 0, 1, DATE_SUB(NOW(), INTERVAL 3 DAY)
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '为什么下课铃一响，大家都往同一个方向跑');
+INSERT IGNORE INTO article_tags (article_id, tag_id)
+SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('冷知识', '校园日常') WHERE a.title = '为什么下课铃一响，大家都往同一个方向跑';
+
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status, created_at)
+SELECT '宿舍小冰箱测评：四个人如何分一格冷冻层', '<p>宿舍合买小冰箱的第一天晚上，我们就因为冷冻层放谁的雪糕吵了一架。后来开了个十分钟的会，定下三条规矩，用了一个学期，冰箱再没出过乱子。</p><p>第一条：分区。用记号笔在隔板上画好四格，一人一格，越界要请奶茶。第二条：轮值清理，每周日晚轮流检查，过期食品直接处理，不用征求意见——这是最难达成共识的一条，但执行后大家都说好。</p><p>第三条：公共区。冰箱门上那一层是公共的，放大家一起买的饮料和水果，谁喝谁补。这一条意外地让宿舍关系变好了，因为总有人记得补货。</p><p>测评结论：冰箱本身没什么好测的，制冷够用、噪音不大。真正需要测评的是合住规则——规矩立在前面，雪糕就不会成为战争导火索。</p>', '买冰箱之前先开会：分区、轮值、过期清理，三条规矩救了我们宿舍的友情。',
+  (SELECT id FROM categories WHERE name = '娱乐休闲'),
+  (SELECT id FROM users WHERE username = 'wangqiang'),
+  '/covers/life.svg', 1040, 118, 0, 1, DATE_SUB(NOW(), INTERVAL 4 DAY)
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '宿舍小冰箱测评：四个人如何分一格冷冻层');
+INSERT IGNORE INTO article_tags (article_id, tag_id)
+SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('测评', '校园日常') WHERE a.title = '宿舍小冰箱测评：四个人如何分一格冷冻层';
+
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status, created_at)
+SELECT '早八生存指南：提前十分钟真的能改变一天吗', '<p>早八课最痛苦的不是起床，是那种一路狂奔、踩着铃声冲进教室的狼狈。我做了一个实验：连续两周提前十分钟到教室，记录每天的状态。</p><p>第一周很难熬，闹钟要再提前，食堂只能买包子。但到教室后能慢慢吃完早饭、翻一遍上节课笔记，老师开口时脑子已经转起来了，不再是前二十分钟全在回神。</p><p>第二周开始有意外收获：固定的座位、和同桌多聊了几句、课后不用补笔记。最明显的是中午不再困得睁不开眼——因为早上没有用狂奔把心率拉满，整个人节奏稳了。</p><p>提前十分钟不会让你爱上早八，但它把“被一天追着跑”变成了“我先到一步”。这个实验我打算坚持到期末。</p>', '连续两周七点五十到教室，我记录了身体和心情的变化。',
+  (SELECT id FROM categories WHERE name = '学习心得'),
+  (SELECT id FROM users WHERE username = 'zhaomin'),
+  '/covers/study.svg', 980, 121, 0, 1, DATE_SUB(NOW(), INTERVAL 5 DAY)
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '早八生存指南：提前十分钟真的能改变一天吗');
+INSERT IGNORE INTO article_tags (article_id, tag_id)
+SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('早八', '学习') WHERE a.title = '早八生存指南：提前十分钟真的能改变一天吗';
+
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status, created_at)
+SELECT '校园冷知识：图书馆的书为什么总少一本', '<p>每次查馆藏都显示“在馆”，走到书架前却找不到——这是图书馆最经典的悬案。我问了勤工俭学的同学，又看了借阅规则，总算拼出了真相。</p><p>第一种情况：书被拿去看了，但还没借。有人在书架间翻完就随手塞回了别的位置，一本书错位，等于在整个楼层里隐身。第二种：刚还的书在还书车上，系统已经更新，人还没上架，中间有几小时的时差。</p><p>第三种最有意思：热门教材会被人藏在书架深处或者别的楼层，留着自己下次来“偶遇”。管理员说每学期整理书架，都能从角落里“考古”出一批这样的书。</p><p>所以找不到书时，先去还书车和相邻书架看看，再问服务台。图书馆的书很少真的丢，它们只是暂时在别处流浪。</p>', '查了借阅记录才发现，热门书的“失踪”大多有迹可循。',
+  (SELECT id FROM categories WHERE name = '学习心得'),
+  (SELECT id FROM users WHERE username = 'liuyang'),
+  '/covers/library.svg', 910, 104, 0, 1, DATE_SUB(NOW(), INTERVAL 6 DAY)
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '校园冷知识：图书馆的书为什么总少一本');
+INSERT IGNORE INTO article_tags (article_id, tag_id)
+SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('冷知识', '读书') WHERE a.title = '校园冷知识：图书馆的书为什么总少一本';
+
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status, created_at)
+SELECT '滑板新手第一周：摔了七次后我学会了荡板', '<p>买滑板之前我看了二十个教学视频，觉得自己天赋异禀。第一天上板，十秒钟摔了两次，视频里没说地面这么硬。</p><p>第二天我把护具买齐了，换到体育馆后面的空地练。教练学长说新手只练三件事：站稳、滑行、刹车。他说荡板（pumping）是靠身体扭动给板子加速，不用脚蹬，看起来帅，练起来像在扭秧歌。</p><p>摔到第七次的时候，我突然找到了节奏：膝盖微弯、重心压低、肩膀带转。板子自己往前窜的那一刻，风从耳边过去，值了。</p><p>给想入坑的同学三条建议：护具别省钱，空地别去人多的广场，第一周别想着动作——能稳稳滑行和停下，你就已经超过大多数放弃的人了。</p>', '护具买齐、找块空地、接受摔跤——新手入门的全部秘诀都在这儿了。',
+  (SELECT id FROM categories WHERE name = '娱乐休闲'),
+  (SELECT id FROM users WHERE username = 'sunlei'),
+  '/covers/sports.svg', 860, 99, 0, 1, DATE_SUB(NOW(), INTERVAL 7 DAY)
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '滑板新手第一周：摔了七次后我学会了荡板');
+INSERT IGNORE INTO article_tags (article_id, tag_id)
+SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('滑板', '运动') WHERE a.title = '滑板新手第一周：摔了七次后我学会了荡板';
+
+INSERT INTO articles (title, content, summary, category_id, author_id, cover_image, view_count, like_count, comment_count, status, created_at)
+SELECT '咖啡拉花翻车实录：从爱心到抽象派', '<p>买了手冲壶和奶泡器之后，我立志要在宿舍拉出爱心。第一杯：奶泡太厚，倒下去是一坨云。第二杯：奶太稀，直接沉底，咖啡表面风平浪静，什么都没发生。</p><p>查了教程才知道，奶温要控制在六十度左右，奶泡要像湿油漆一样有光泽。宿舍没有温度计，我就用手摸壶身，烫手但能忍住三秒，就是差不多了。</p><p>第十杯的时候，爱心终于出现了——虽然歪向一边，像一颗被风吹斜的心。室友拍照发了朋友圈，配文“抽象派咖啡师”。现在宿舍咖啡角成了晚自习后的固定节目，一杯五块钱，比奶茶便宜，还附带拉花表演。</p><p>拉花教会我的事：手艺活没有捷径，但翻车的过程本身就很好喝。</p>', '宿舍咖啡角开张一个月，我的拉花从爱心进化成了现代艺术。',
+  (SELECT id FROM categories WHERE name = '娱乐休闲'),
+  (SELECT id FROM users WHERE username = 'lili'),
+  '/covers/coffee.svg', 790, 92, 0, 1, DATE_SUB(NOW(), INTERVAL 8 DAY)
+WHERE NOT EXISTS (SELECT 1 FROM articles WHERE title = '咖啡拉花翻车实录：从爱心到抽象派');
+INSERT IGNORE INTO article_tags (article_id, tag_id)
+SELECT a.id, t.id FROM articles a JOIN tags t ON t.name IN ('咖啡', '美食') WHERE a.title = '咖啡拉花翻车实录：从爱心到抽象派';
+
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '它叫警长，我们社团给它建了档案，疫苗都打过了。', 0, 1 FROM articles a JOIN users u ON u.username = 'zhangwei'
+WHERE a.title = '校园猫图鉴：图书馆门口那只奶牛猫的一天'
+  AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '它叫警长，我们社团给它建了档案，疫苗都打过了。');
+
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '傍晚蹲台阶那个画面太真实了，我每天路过都跟它打招呼。', 0, 1 FROM articles a JOIN users u ON u.username = 'sunlei'
+WHERE a.title = '校园猫图鉴：图书馆门口那只奶牛猫的一天'
+  AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '傍晚蹲台阶那个画面太真实了，我每天路过都跟它打招呼。');
+
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '数据党狂喜。补充一个变量：下雨天阿姨给得更多。', 0, 1 FROM articles a JOIN users u ON u.username = 'lili'
+WHERE a.title = '食堂阿姨的手抖不抖？我数了三十次打菜'
+  AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '数据党狂喜。补充一个变量：下雨天阿姨给得更多。');
+
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '图书馆流本人表示：占座靠的是信念。', 0, 1 FROM articles a JOIN users u ON u.username = 'wangqiang'
+WHERE a.title = '为什么下课铃一响，大家都往同一个方向跑'
+  AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '图书馆流本人表示：占座靠的是信念。');
+
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '试了一周，确实不困了，就是包子吃腻了。', 0, 1 FROM articles a JOIN users u ON u.username = 'chenjing'
+WHERE a.title = '早八生存指南：提前十分钟真的能改变一天吗'
+  AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '试了一周，确实不困了，就是包子吃腻了。');
+
+INSERT INTO comments (article_id, user_id, content, parent_id, status)
+SELECT a.id, u.id, '体育馆后面那块空地我也在练，下次一起！', 0, 1 FROM articles a JOIN users u ON u.username = 'liuyang'
+WHERE a.title = '滑板新手第一周：摔了七次后我学会了荡板'
+  AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.article_id = a.id AND c.content = '体育馆后面那块空地我也在练，下次一起！');
+
+UPDATE articles a SET a.comment_count = (SELECT COUNT(*) FROM comments c WHERE c.article_id = a.id)
+WHERE a.title IN ('校园猫图鉴：图书馆门口那只奶牛猫的一天', '食堂阿姨的手抖不抖？我数了三十次打菜', '为什么下课铃一响，大家都往同一个方向跑', '宿舍小冰箱测评：四个人如何分一格冷冻层', '早八生存指南：提前十分钟真的能改变一天吗', '校园冷知识：图书馆的书为什么总少一本', '滑板新手第一周：摔了七次后我学会了荡板', '咖啡拉花翻车实录：从爱心到抽象派');
+
+-- v3.0.0 自托管短视频：文件在 frontend/public/videos/（本站静态资源，不热链），
+-- 来源均为 Pexels 免费素材库，Pexels License 允许免费使用、无需署名；
+-- 下载后已压缩至 720p（四条合计约 6.6MB，适合免费档）。来源页：
+-- 猫 https://www.pexels.com/video/close-up-of-cats-playing-13668983/
+-- 滑板 https://www.pexels.com/video/man-jumping-on-skateboard-in-slow-motion-13062516/
+-- 拉花 https://www.pexels.com/video/coffe-art-6758573
+-- 校园 https://www.pexels.com/video/college-students-chatting-outdoors-7683446/
+INSERT IGNORE INTO videos (title, description, url, embed_url, source_type, cover_gradient, category_id, author_id, duration, is_short, view_count, like_count, favorite_count, comment_count, share_count, status) VALUES
+('短视频：奶牛猫的午后洗脸时间', '图书馆门口奶牛猫同款治愈画面：慢动作洗脸、眯眼晒太阳。素材来源：Pexels 免费素材库（Pexels License，可免费使用），已下载自托管本站。', '/videos/cat-playing.mp4', '/videos/cat-playing.mp4', 'mp4', 'linear-gradient(135deg, #111110 0%, #5a7d00 100%)', 1, 3, '00:24', 1, 1260, 214, 38, 0, 12, 1),
+('短视频：下课后的校园日常', '教学楼前三位同学有说有笑，阳光正好——这就是大学该有的样子。素材来源：Pexels 免费素材库（Pexels License，可免费使用），已下载自托管本站。', '/videos/campus-students.mp4', '/videos/campus-students.mp4', 'mp4', 'linear-gradient(135deg, #0f766e 0%, #c6f24e 100%)', 1, 2, '00:10', 1, 980, 156, 24, 0, 8, 1),
+('滑板慢动作：腾空的那一秒', '滑板场慢动作腾空，新手看完只想立刻去练荡板。素材来源：Pexels 免费素材库（Pexels License，可免费使用），已下载自托管本站。', '/videos/skateboard-trick.mp4', '/videos/skateboard-trick.mp4', 'mp4', 'linear-gradient(135deg, #c2410c 0%, #111110 100%)', 4, 2, '00:07', 0, 870, 143, 19, 0, 6, 1),
+('咖啡拉花：从爱心到抽象派的九秒', '奶泡注入浓缩咖啡，拉花成型的治愈瞬间。宿舍咖啡角同款挑战，看看你能拉出什么。素材来源：Pexels 免费素材库（Pexels License，可免费使用），已下载自托管本站。', '/videos/latte-art.mp4', '/videos/latte-art.mp4', 'mp4', 'linear-gradient(135deg, #a16207 0%, #111110 100%)', 4, 3, '00:09', 0, 760, 128, 17, 0, 5, 1);
+INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '校园猫', '校园日常') WHERE v.url = '/videos/cat-playing.mp4';
+INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('短视频', '校园日常') WHERE v.url = '/videos/campus-students.mp4';
+INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('视频', '滑板', '运动') WHERE v.url = '/videos/skateboard-trick.mp4';
+INSERT IGNORE INTO video_tags (video_id, tag_id) SELECT v.id, t.id FROM videos v JOIN tags t ON t.name IN ('视频', '咖啡', '美食') WHERE v.url = '/videos/latte-art.mp4';

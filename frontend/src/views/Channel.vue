@@ -339,4 +339,7 @@ watch(() => route.params.id, (id) => {
     gap: 14px;
   }
 }
+
+/* v3.0.0 */ .channel-banner { border-radius: 28px; } .channel-name { font-weight: 900; letter-spacing: -0.02em; }
+
 </style>

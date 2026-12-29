@@ -138,8 +138,8 @@ const deleteCategory = async (id) => {
 }
 
 .add-btn {
-  background: #667eea;
-  color: white;
+  background: var(--v3-accent);
+  color: #111110;
   padding: 10px 20px;
   border: none;
   border-radius: 8px;
@@ -147,7 +147,7 @@ const deleteCategory = async (id) => {
 }
 
 .add-btn:hover {
-  background: #5568d3;
+  background: #aede3a;
 }
 
 .action-btn {
@@ -160,12 +160,12 @@ const deleteCategory = async (id) => {
 }
 
 .edit-btn {
-  background: #4299e1;
-  color: white;
+  background: var(--v3-ink);
+  color: var(--v3-bg);
 }
 
 .delete-btn {
-  background: #e53e3e;
+  background: #d92d20;
   color: white;
 }
 
@@ -183,12 +183,12 @@ const deleteCategory = async (id) => {
 
 .form-item label {
   font-size: 14px;
-  color: #666;
+  color: var(--v3-muted);
 }
 
 .form-input {
   padding: 10px 15px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--v3-line);
   border-radius: 8px;
   font-size: 14px;
 }
@@ -202,17 +202,22 @@ const deleteCategory = async (id) => {
 
 .cancel-btn {
   padding: 10px 20px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--v3-line);
   border-radius: 8px;
   cursor: pointer;
 }
 
 .submit-btn {
-  background: #667eea;
-  color: white;
+  background: var(--v3-accent);
+  color: #111110;
   padding: 10px 20px;
   border: none;
   border-radius: 8px;
   cursor: pointer;
 }
+
+/* v3.0.0 后台统一 */
+button { border-radius: 999px !important; font-family: inherit; }
+input, select, textarea { border-radius: 12px !important; background: var(--v3-card); color: var(--v3-ink); }
+
 </style>

@@ -205,7 +205,7 @@ const goPublish = () => {
   min-width: 240px;
 }
 .shorts-logo {
-  color: #e62117;
+  color: var(--v3-accent);
 }
 .shorts-row {
   display: flex;
@@ -239,4 +239,7 @@ const goPublish = () => {
     width: 132px;
   }
 }
+
+/* v3.0.0 */ .shorts-logo { color: var(--v3-ink); background: var(--v3-accent); border-radius: 999px; padding: 2px 10px; }
+
 </style>

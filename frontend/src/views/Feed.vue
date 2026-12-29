@@ -224,7 +224,7 @@ onMounted(() => loadFeed(1))
   border-radius: 999px;
 }
 .kind-badge.video {
-  background: #e62117;
+  background: var(--v3-accent);
 }
 .feed-info {
   flex: 1;
@@ -291,4 +291,7 @@ onMounted(() => loadFeed(1))
     height: 170px;
   }
 }
+
+/* v3.0.0 */ .feed-card { border: 1px solid var(--v3-line); border-radius: 24px; background: var(--v3-card); }
+
 </style>

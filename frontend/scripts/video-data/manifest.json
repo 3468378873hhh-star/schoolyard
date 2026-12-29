@@ -1,0 +1,22 @@
+{
+  "campus-students.mp4": {
+    "size": 1289902,
+    "sha256": "19fff854f74ecc0bd0def7cfba9d6f7f6743006a5933088e74b1129f9f5c05ca",
+    "chunks": 5
+  },
+  "cat-playing.mp4": {
+    "size": 2003064,
+    "sha256": "92ae474a5807791795dfc85d43b2dd9b884e687fa2d79520777abcb37be9afcf",
+    "chunks": 7
+  },
+  "latte-art.mp4": {
+    "size": 632121,
+    "sha256": "aee8caf8fc5fd7a375e240e3f9ceb074623bd42787409f3a30d6c3a568090eb1",
+    "chunks": 3
+  },
+  "skateboard-trick.mp4": {
+    "size": 2955914,
+    "sha256": "644e475fd7486367ed8896283b1ad0859ee62db54fd54a1726b651d4aa537b80",
+    "chunks": 10
+  }
+}

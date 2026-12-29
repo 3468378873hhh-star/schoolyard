@@ -1,69 +1,192 @@
 <template>
   <div class="home-page">
-    <!-- Hero（v2.6.0 前沿现代重做：流体渐变光晕 + 玻璃拟态 + 大字排版，纯 CSS 无外部素材） -->
+    <!-- Hero（v3.0.0 编辑式刊物：超大刊头 + 极光渐变 + 噪点 + 跑马灯标签带） -->
     <section class="hero">
-      <div class="hero-orb orb-a" aria-hidden="true"></div>
-      <div class="hero-orb orb-b" aria-hidden="true"></div>
-      <div class="hero-orb orb-c" aria-hidden="true"></div>
-      <div class="hero-grid" aria-hidden="true"></div>
-      <div class="hero-inner">
+      <div class="hero-aurora" aria-hidden="true"></div>
+      <div class="hero-noise" aria-hidden="true"></div>
+      <div class="hero-top mono-meta">
+        <span>Campus Journal</span>
+        <span class="hero-top-mid serif-it">est. on campus, written by students</span>
+        <span>Vol. 03 — 文章 / 视频 / 动态</span>
+      </div>
+      <h1 class="hero-title">
+        校园博客<span class="hero-title-dot">.</span>
+        <span class="hero-title-serif serif-it">record &amp; share</span>
+      </h1>
+      <div class="hero-row">
         <div class="hero-copy">
-          <span class="hero-eyebrow"><i class="live-dot"></i>校园社区 · 文章 / 视频 / 动态</span>
-          <h1 class="hero-title">记录校园<br /><span class="hero-title-accent">分享青春</span></h1>
-          <p class="hero-subtitle">和同学一起留下校园里的每个瞬间——课堂、社团、晚霞与成长。</p>
+          <p class="hero-subtitle">记录校园，分享青春。和同学一起留下课堂、社团、晚霞与成长的每个瞬间。</p>
           <SearchBox v-model="searchKeyword" class="hero-search" @search="handleSearch" />
           <div class="hero-actions">
-            <button class="btn-primary hero-cta" @click="router.push('/videos')">▶ 看视频</button>
-            <button class="btn-tonal hero-cta glass-btn" @click="goWrite">✍️ 写文章</button>
-            <button class="btn-tonal hero-cta glass-btn" @click="router.push('/feed')">📰 看动态</button>
+            <button class="btn-primary hero-cta" @click="goWrite">写文章 ↗</button>
+            <button class="btn-tonal hero-cta" @click="router.push('/videos')">看视频</button>
+            <button class="btn-outline hero-cta" @click="router.push('/feed')">看动态</button>
           </div>
-          <!-- 数据条：均为接口真实返回，未加载时显示占位符 -->
-          <dl class="hero-stats">
-            <div class="hero-stat">
-              <dd>{{ articlesLoaded ? total : '—' }}</dd>
-              <dt>篇文章</dt>
-            </div>
-            <div class="hero-stat">
-              <dd>{{ categoriesLoaded ? categories.length : '—' }}</dd>
-              <dt>个分类</dt>
-            </div>
-            <div class="hero-stat">
-              <dd>{{ tagsLoading ? '—' : tagCloud.length }}</dd>
-              <dt>个标签</dt>
-            </div>
-          </dl>
         </div>
-
-        <!-- 右侧玻璃信息卡：内容全部来自真实接口（热门第一 / 热门标签） -->
-        <div class="hero-panel" aria-label="校园热点">
-          <div class="glass-card hot-card" :class="{ clickable: hotArticles.length }" @click="hotArticles.length && goToArticle(hotArticles[0].id)">
-            <div class="glass-card-head"><span>🔥 正在热议</span><span class="glass-badge">HOT</span></div>
-            <template v-if="hotArticles.length">
-              <p class="hot-card-title">{{ hotArticles[0].title }}</p>
-              <p class="hot-card-meta">
-                {{ hotArticles[0].authorName || '校园作者' }} · 👁 {{ formatCount(hotArticles[0].viewCount) }} 阅读
-                · ❤ {{ formatCount(hotArticles[0].likeCount) }}
-              </p>
-            </template>
-            <p v-else class="hot-card-meta">{{ hotLoading ? '热门加载中…' : '暂无热门文章，来写第一篇吧' }}</p>
+        <dl class="hero-stats">
+          <div class="hero-stat">
+            <dd>{{ articlesLoaded ? total : '—' }}</dd>
+            <dt class="mono-meta">Articles 文章</dt>
           </div>
-          <div class="glass-card tags-card">
-            <div class="glass-card-head"><span>🏷️ 热门标签</span></div>
-            <div v-if="tagCloud.length" class="hero-tags">
-              <button v-for="tag in tagCloud.slice(0, 6)" :key="tag.id" class="hero-tag" @click="goTagSearch(tag)">
-                #{{ tag.name }}
-              </button>
-            </div>
-            <p v-else class="hot-card-meta">{{ tagsLoading ? '标签加载中…' : '暂无标签' }}</p>
+          <div class="hero-stat">
+            <dd>{{ categoriesLoaded ? categories.length : '—' }}</dd>
+            <dt class="mono-meta">Sections 分类</dt>
           </div>
+          <div class="hero-stat">
+            <dd>{{ tagsLoading ? '—' : tagCloud.length }}</dd>
+            <dt class="mono-meta">Tags 标签</dt>
+          </div>
+        </dl>
+      </div>
+      <div v-if="marqueeTags.length" class="marquee" aria-label="热门标签">
+        <div class="marquee-track">
+          <span v-for="(name, i) in marqueeTags" :key="`a-${i}`" class="marquee-item">
+            <button class="marquee-tag" @click="router.push({ path: '/search', query: { keyword: name } })">#{{ name }}</button>
+            <span class="marquee-star" aria-hidden="true">✦</span>
+          </span>
+          <span v-for="(name, i) in marqueeTags" :key="`b-${i}`" class="marquee-item" aria-hidden="true">
+            <button class="marquee-tag" tabindex="-1" @click="router.push({ path: '/search', query: { keyword: name } })">#{{ name }}</button>
+            <span class="marquee-star">✦</span>
+          </span>
         </div>
       </div>
     </section>
 
-    <!-- Shorts 横滑条（v2.5.0 保留） -->
-    <section v-if="shortsLoading || shorts.length" class="shorts-section">
+    <!-- 精选区：左大卡 + 右细线列表（真实热门数据） -->
+    <section v-if="hotLoading || hotArticles.length" class="featured" v-reveal>
       <div class="section-head-row">
-        <h2 class="section-heading"><span class="section-index">01</span><span class="shorts-logo">⚡</span> Shorts 短视频</h2>
+        <h2 class="section-heading"><span class="section-index mono-meta">01 / Featured</span>本期精选</h2>
+        <router-link to="/videos" class="more-link">视频专题 →</router-link>
+      </div>
+      <div v-if="hotLoading" class="featured-grid" aria-label="精选加载中">
+        <div class="skeleton-card featured-skeleton"><div class="skeleton-cover"></div><div class="skeleton-lines"><div class="skeleton-line title"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div></div>
+        <div class="skeleton-list"><div v-for="n in 4" :key="n" class="skeleton-line"></div></div>
+      </div>
+      <div v-else class="featured-grid">
+        <ArticleCard :article="hotArticles[0]" :category-name="getCategoryName(hotArticles[0].categoryId)" featured class="featured-main" />
+        <ol class="featured-list">
+          <li v-for="(hot, index) in hotArticles.slice(1, 6)" :key="hot.id" @click="goToArticle(hot.id)">
+            <span class="featured-rank mono-meta">{{ String(index + 2).padStart(2, '0') }}</span>
+            <span class="featured-item-main">
+              <span class="featured-item-title"><span class="underline-grow">{{ hot.title }}</span></span>
+              <span class="mono-meta">{{ hot.authorName || '校园作者' }} · {{ formatCount(hot.viewCount) }} 阅读 · ❤ {{ formatCount(hot.likeCount) }}</span>
+            </span>
+            <span class="featured-arrow" aria-hidden="true">↗</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 信息流：粘性胶囊筛选（四流 + 分类）+ 不对称网格 -->
+    <section class="flow-section" v-reveal>
+      <div class="section-head-row flow-head">
+        <h2 class="section-heading"><span class="section-index mono-meta">02 / Feed</span>校园信息流</h2>
+        <span class="flow-hint mono-meta">{{ flowHint }}</span>
+      </div>
+
+      <div class="filter-bar">
+        <div class="flow-tabs" role="tablist" aria-label="信息流切换">
+          <button
+            v-for="tab in TABS"
+            :key="tab.key"
+            role="tab"
+            :aria-selected="activeFlow === tab.key"
+            class="flow-tab"
+            :class="{ active: activeFlow === tab.key }"
+            @click="switchFlow(tab.key)"
+          >{{ tab.label }}</button>
+        </div>
+        <div class="cat-row" aria-label="按分类筛选">
+          <button class="chip" :class="{ active: selectedCategory === 0 }" @click="selectedCategory = 0">全部</button>
+          <button
+            v-for="category in categories"
+            :key="category.id"
+            class="chip"
+            :class="{ active: selectedCategory === category.id }"
+            @click="selectedCategory = category.id"
+          >{{ category.name }}</button>
+        </div>
+      </div>
+
+      <div v-if="!currentUser && (activeFlow === 'recommend' || activeFlow === 'following')" class="login-banner">
+        <span>
+          {{ activeFlow === 'recommend'
+            ? '你正在看热门精选，登录后推荐会按你的兴趣和关注作者定制。'
+            : '登录后才能看到你关注作者的最新文章与视频。' }}
+        </span>
+        <button class="btn-primary small" @click="router.push('/login')">去登录</button>
+      </div>
+
+      <div :key="activeFlow" class="flow-body">
+        <div v-if="current.loading && !current.items.length" class="skeleton-grid" aria-label="信息流加载中">
+          <div v-for="n in 6" :key="n" class="skeleton-video">
+            <div class="skeleton-cover"></div>
+            <div class="skeleton-lines"><div class="skeleton-line title"></div><div class="skeleton-line short"></div></div>
+          </div>
+        </div>
+
+        <div v-else-if="current.error && !current.items.length" class="empty-state">
+          <div class="empty-state-icon">📡</div>
+          <div class="empty-state-title">这一流暂时没加载出来</div>
+          <p class="empty-state-text">网络或服务器开小差了，点重试再试一次。</p>
+          <div class="empty-state-actions">
+            <button class="btn-primary" @click="loadFlow(activeFlow, true)">重新加载</button>
+            <button class="btn-tonal" @click="switchFlow('latest')">先看最新</button>
+          </div>
+        </div>
+
+        <div v-else-if="!current.items.length" class="empty-state">
+          <div class="empty-state-icon">{{ emptyState.icon }}</div>
+          <div class="empty-state-title">{{ emptyState.title }}</div>
+          <p class="empty-state-text">{{ emptyState.text }}</p>
+          <div class="empty-state-actions">
+            <button class="btn-primary" @click="emptyState.primary.action">{{ emptyState.primary.label }}</button>
+            <button v-if="emptyState.secondary" class="btn-tonal" @click="emptyState.secondary.action">
+              {{ emptyState.secondary.label }}
+            </button>
+          </div>
+        </div>
+
+        <div v-else-if="!filteredItems.length" class="empty-state">
+          <div class="empty-state-icon">🗂️</div>
+          <div class="empty-state-title">这个分类下暂时没有内容</div>
+          <p class="empty-state-text">当前信息流里还没有该分类的文章，换个分类或看全部。</p>
+          <div class="empty-state-actions">
+            <button class="btn-primary" @click="selectedCategory = 0">看全部</button>
+          </div>
+        </div>
+
+        <TransitionGroup v-else name="grid" tag="div" class="articles-grid">
+          <div
+            v-for="(item, index) in filteredItems"
+            :key="`${item.kind || 'article'}-${item.id}`"
+            class="flow-item"
+            :class="{ 'flow-item-lead': index === 0 && !selectedCategory }"
+            :style="{ '--i': Math.min(index, 8) }"
+          >
+            <span v-if="activeFlow === 'recommend' && reasonOf(item)" class="reason-chip">{{ reasonOf(item) }}</span>
+            <span v-else-if="activeFlow === 'hot'" class="reason-chip">热度第 {{ index + 1 }} · {{ formatCount(item.viewCount) }} 阅读</span>
+            <span v-else-if="activeFlow === 'following'" class="reason-chip">你关注的作者 · {{ item.kind === 'video' ? '视频' : '文章' }}</span>
+            <VideoCard v-if="item.kind === 'video'" :video="item" />
+            <ArticleCard v-else :article="item" :category-name="getCategoryName(item.categoryId)" :featured="index === 0 && !selectedCategory" />
+          </div>
+        </TransitionGroup>
+
+        <div v-if="current.items.length && current.hasMore" class="load-more">
+          <button class="btn-tonal" :disabled="current.loading" @click="loadMore">
+            {{ current.loading ? '加载中…' : '加载更多' }}
+          </button>
+        </div>
+        <p v-else-if="current.items.length && (activeFlow === 'recommend' || activeFlow === 'hot')" class="flow-end mono-meta">
+          {{ activeFlow === 'recommend' ? '— 推荐就到这里，去「最新」看看新文章 —' : '— 热门榜单就到这里 —' }}
+        </p>
+      </div>
+    </section>
+
+    <!-- 专题横滑带：Shorts -->
+    <section v-if="shortsLoading || shorts.length" class="shorts-section" v-reveal>
+      <div class="section-head-row">
+        <h2 class="section-heading"><span class="section-index mono-meta">03 / Shorts</span>短视频专题</h2>
         <router-link to="/videos" class="more-link">查看全部 →</router-link>
       </div>
       <div v-if="shortsLoading" class="shorts-row" aria-label="短视频加载中">
@@ -77,155 +200,34 @@
       </div>
     </section>
 
-    <!-- 信息流 + 侧栏 -->
-    <div class="content-wrapper">
-      <div class="articles-section">
-        <div class="section-head-row flow-head">
-          <h2 class="section-heading"><span class="section-index">02</span>校园信息流</h2>
-          <span class="flow-hint">{{ flowHint }}</span>
-        </div>
-
-        <!-- 四流 Tab：玻璃胶囊 + 滑动指示器，移动端可横滑、点击即时切换（已加载流走缓存） -->
-        <div class="flow-tabs" role="tablist" aria-label="信息流切换" :style="{ '--tab-index': activeTabIndex }">
-          <div class="flow-tabs-track">
-          <span class="flow-tab-indicator" aria-hidden="true"></span>
-          <button
-            v-for="tab in TABS"
-            :key="tab.key"
-            role="tab"
-            :aria-selected="activeFlow === tab.key"
-            class="flow-tab"
-            :class="{ active: activeFlow === tab.key }"
-            @click="switchFlow(tab.key)"
-          >
-            <span class="flow-tab-icon">{{ tab.icon }}</span>{{ tab.label }}
-          </button>
-          </div>
-        </div>
-
-        <!-- 未登录横幅：推荐降级热门 / 关注需登录 -->
-        <div v-if="!currentUser && (activeFlow === 'recommend' || activeFlow === 'following')" class="login-banner">
-          <span>
-            {{ activeFlow === 'recommend'
-              ? '👋 你正在看热门精选，登录后推荐会按你的兴趣和关注作者定制。'
-              : '👋 登录后才能看到你关注作者的最新文章与视频。' }}
-          </span>
-          <button class="btn-primary small" @click="router.push('/login')">去登录</button>
-        </div>
-
-        <!-- 流内容 -->
-        <div :key="activeFlow" class="flow-body">
-          <div v-if="current.loading && !current.items.length" class="skeleton-list" aria-label="信息流加载中">
-            <div v-for="n in 3" :key="n" class="skeleton-card">
-              <div class="skeleton-cover"></div>
-              <div class="skeleton-lines">
-                <div class="skeleton-line title"></div>
-                <div class="skeleton-line"></div>
-                <div class="skeleton-line short"></div>
-              </div>
-            </div>
-          </div>
-
-          <div v-else-if="current.error && !current.items.length" class="empty-state">
-            <div class="empty-state-icon">📡</div>
-            <div class="empty-state-title">这一流暂时没加载出来</div>
-            <p class="empty-state-text">网络或服务器开小差了，点重试再试一次。</p>
-            <div class="empty-state-actions">
-              <button class="btn-primary" @click="loadFlow(activeFlow, true)">重新加载</button>
-              <button class="btn-tonal" @click="switchFlow('latest')">先看最新</button>
-            </div>
-          </div>
-
-          <div v-else-if="!current.items.length" class="empty-state">
-            <div class="empty-state-icon">{{ emptyState.icon }}</div>
-            <div class="empty-state-title">{{ emptyState.title }}</div>
-            <p class="empty-state-text">{{ emptyState.text }}</p>
-            <div class="empty-state-actions">
-              <button class="btn-primary" @click="emptyState.primary.action">{{ emptyState.primary.label }}</button>
-              <button v-if="emptyState.secondary" class="btn-tonal" @click="emptyState.secondary.action">
-                {{ emptyState.secondary.label }}
-              </button>
-            </div>
-          </div>
-
-          <div v-else class="articles-list">
-            <div v-for="(item, index) in current.items" :key="`${item.kind || 'article'}-${item.id}`" class="flow-item" :style="{ '--i': Math.min(index, 8) }">
-              <span v-if="activeFlow === 'recommend' && reasonOf(item)" class="reason-chip">✨ {{ reasonOf(item) }}</span>
-              <span v-else-if="activeFlow === 'hot'" class="reason-chip hot-chip">🔥 热度第 {{ index + 1 }} · 👁 {{ formatCount(item.viewCount) }}</span>
-              <span v-else-if="activeFlow === 'following'" class="reason-chip follow-chip">👤 你关注的作者 · {{ item.kind === 'video' ? '视频' : '文章' }}</span>
-              <VideoCard v-if="item.kind === 'video'" :video="item" />
-              <ArticleCard v-else :article="item" :category-name="getCategoryName(item.categoryId)" :featured="index === 0 && (activeFlow === 'recommend' || activeFlow === 'hot')" />
-            </div>
-          </div>
-
-          <div v-if="current.items.length && current.hasMore" class="load-more">
-            <button class="btn-tonal" :disabled="current.loading" @click="loadMore">
-              {{ current.loading ? '加载中…' : '加载更多' }}
-            </button>
-          </div>
-          <p v-else-if="current.items.length && (activeFlow === 'recommend' || activeFlow === 'hot')" class="flow-end">
-            {{ activeFlow === 'recommend' ? '— 推荐就到这里，去「最新」看看新文章 —' : '— 热门榜单就到这里 —' }}
-          </p>
-        </div>
+    <!-- 标签云 + 分类索引（细线编辑式） -->
+    <section v-if="tagCloud.length || categories.length" class="index-section" v-reveal>
+      <div class="section-head-row">
+        <h2 class="section-heading"><span class="section-index mono-meta">04 / Index</span>标签与分类</h2>
       </div>
-
-      <aside class="sidebar">
-        <div class="sidebar-section">
-          <h3>🔥 热门排行</h3>
-          <div v-if="hotLoading" class="skeleton-list" aria-label="热门排行加载中">
-            <div v-for="n in 3" :key="n" class="skeleton-line"></div>
-          </div>
-          <ol v-else class="hot-list">
-            <li v-for="(hot, index) in hotArticles" :key="hot.id" @click="goToArticle(hot.id)">
-              <span class="hot-rank" :class="{ top: index < 3 }">{{ index + 1 }}</span>
-              <span class="hot-title">{{ hot.title }}</span>
-              <span class="hot-views">👁 {{ formatCount(hot.viewCount) }}</span>
-            </li>
-          </ol>
-          <p v-if="!hotLoading && !hotArticles.length" class="hot-empty">暂无热门文章</p>
-        </div>
-
-        <div v-if="tagsLoading || tagCloud.length" class="sidebar-section">
-          <h3>🏷️ 标签云</h3>
-          <div v-if="tagsLoading" class="skeleton-list" aria-label="标签云加载中">
-            <div class="skeleton-line"></div>
-            <div class="skeleton-line short"></div>
-          </div>
-          <div v-else class="tag-cloud">
+      <div class="index-grid">
+        <div v-if="tagCloud.length" class="index-block">
+          <h3 class="mono-meta index-block-title">Tags 标签云</h3>
+          <div class="tag-cloud">
             <button v-for="tag in tagCloud" :key="tag.id" class="cloud-tag" :style="tagStyle(tag)" @click="goTagSearch(tag)">
-              {{ tag.name }}<span v-if="tag.count" class="cloud-count">{{ tag.count }}</span>
+              #{{ tag.name }}<span v-if="tag.count" class="cloud-count">{{ tag.count }}</span>
             </button>
           </div>
         </div>
-
-        <div class="sidebar-section">
-          <h3>📂 文章分类</h3>
-          <div v-if="!categoriesLoaded" class="skeleton-list" aria-label="分类加载中">
-            <div v-for="n in 3" :key="n" class="skeleton-line"></div>
-          </div>
-          <ul v-else class="category-list">
-            <li v-for="category in categories" :key="category.id">
-              <router-link :to="`/category/${category.id}`">{{ category.name }}</router-link>
+        <div v-if="categories.length" class="index-block">
+          <h3 class="mono-meta index-block-title">Sections 文章分类</h3>
+          <ul class="category-list">
+            <li v-for="(category, i) in categories" :key="category.id">
+              <router-link :to="`/category/${category.id}`">
+                <span class="mono-meta">{{ String(i + 1).padStart(2, '0') }}</span>
+                <span class="category-name"><span class="underline-grow">{{ category.name }}</span></span>
+                <span aria-hidden="true">↗</span>
+              </router-link>
             </li>
           </ul>
-          <p v-if="categoriesLoaded && !categories.length" class="hot-empty">暂无分类</p>
         </div>
-
-        <div class="sidebar-section">
-          <h3>📊 统计信息</h3>
-          <div class="stats">
-            <div class="stat-item">
-              <span class="stat-value">{{ articlesLoaded ? total : '—' }}</span>
-              <span class="stat-label">文章数</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-value">{{ categoriesLoaded ? categories.length : '—' }}</span>
-              <span class="stat-label">分类数</span>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </div>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -273,6 +275,18 @@ const TABS = [
   { key: 'hot', label: '热门', icon: '🔥' }
 ]
 const activeFlow = ref('recommend')
+// v3.0.0 分类胶囊筛选：在当前信息流内按分类过滤（视频无分类时仅「全部」可见），
+// 配合 TransitionGroup 做重排动效；分类页仍可从顶栏/移动分类进入
+const selectedCategory = ref(0)
+const filteredItems = computed(() =>
+  selectedCategory.value
+    ? current.value.items.filter((item) => item.categoryId === selectedCategory.value)
+    : current.value.items
+)
+const marqueeTags = computed(() => {
+  const names = tagCloud.value.map((t) => t.name).filter(Boolean)
+  return names.length ? names : categories.value.map((c) => c.name).filter(Boolean)
+})
 const activeTabIndex = computed(() => TABS.findIndex((t) => t.key === activeFlow.value))
 
 const newFlow = () => ({ items: [], loading: false, loaded: false, error: false, page: 1, hasMore: false, reasons: {}, followedOnly: false })
@@ -492,452 +506,243 @@ const goWrite = () => {
 const tagStyle = (tag) => {
   const max = Math.max(...tagCloud.value.map((t) => t.count || 1), 1)
   const ratio = (tag.count || 1) / max
-  const style = { fontSize: `${13 + Math.round(ratio * 6)}px` }
-  if (tag.color) {
-    style.background = tag.color
-    style.color = '#fff'
-  }
-  return style
+  return { fontSize: `${13 + Math.round(ratio * 6)}px` }
 }
 </script>
 
 <style scoped>
 .home-page { min-width: 0; }
 
-/* ---------- Hero：流体渐变 + 玻璃拟态 + 编辑式大字 ---------- */
+/* ---------- Hero：编辑式刊头 ---------- */
 .hero {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 32px;
-  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 45%, transparent);
+  position: relative; overflow: hidden; isolation: isolate;
+  border: 1px solid var(--v3-line); border-radius: 32px;
+  background: var(--v3-card);
+  padding: clamp(24px, 4.5vw, 52px) clamp(20px, 4.5vw, 56px) 0;
+  margin-bottom: 8px;
+}
+.hero-aurora {
+  position: absolute; inset: 0; z-index: -2; pointer-events: none;
   background:
-    radial-gradient(900px 480px at 85% -10%, color-mix(in srgb, #7c5cff 34%, transparent), transparent 62%),
-    radial-gradient(760px 460px at -10% 110%, color-mix(in srgb, #00c2ff 26%, transparent), transparent 60%),
-    radial-gradient(560px 380px at 55% 115%, color-mix(in srgb, #ff5ca8 20%, transparent), transparent 62%),
-    linear-gradient(140deg, var(--md-surface-container-low) 0%, var(--md-primary-container) 130%);
-  box-shadow: var(--md-shadow-2);
-  padding: clamp(28px, 5vw, 56px);
-  margin-bottom: var(--md-space-3);
+    radial-gradient(720px 420px at 88% -12%, rgba(198, 242, 78, 0.5), transparent 62%),
+    radial-gradient(640px 420px at -8% 108%, rgba(94, 234, 212, 0.38), transparent 60%),
+    radial-gradient(560px 380px at 58% 118%, rgba(196, 181, 253, 0.42), transparent 62%);
 }
-html.dark .hero {
+html.dark .hero-aurora {
   background:
-    radial-gradient(900px 480px at 85% -10%, rgba(124, 92, 255, 0.34), transparent 62%),
-    radial-gradient(760px 460px at -10% 110%, rgba(0, 194, 255, 0.22), transparent 60%),
-    radial-gradient(560px 380px at 55% 115%, rgba(255, 92, 168, 0.18), transparent 62%),
-    linear-gradient(140deg, #17141f 0%, #241b3d 130%);
+    radial-gradient(720px 420px at 88% -12%, rgba(198, 242, 78, 0.22), transparent 62%),
+    radial-gradient(640px 420px at -8% 108%, rgba(45, 212, 191, 0.16), transparent 60%),
+    radial-gradient(560px 380px at 58% 118%, rgba(167, 139, 250, 0.2), transparent 62%);
 }
-.hero-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(56px);
-  pointer-events: none;
-  z-index: -1;
-  will-change: transform;
+.hero-noise {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-.orb-a { width: 380px; height: 380px; right: -90px; top: -150px; background: rgba(124, 92, 255, 0.5); animation: orb-drift 16s ease-in-out infinite alternate; }
-.orb-b { width: 300px; height: 300px; left: -110px; bottom: -140px; background: rgba(0, 194, 255, 0.42); animation: orb-drift 20s ease-in-out infinite alternate-reverse; }
-.orb-c { width: 220px; height: 220px; left: 46%; bottom: -130px; background: rgba(255, 92, 168, 0.36); animation: orb-drift 18s ease-in-out infinite alternate; }
-@keyframes orb-drift {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-46px, 34px, 0) scale(1.14); }
+.hero-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding-bottom: 18px; border-bottom: 1px solid var(--v3-line);
+  animation: hero-rise 0.7s var(--md-ease-out) both;
 }
-.hero-grid {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(color-mix(in srgb, var(--md-on-surface) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--md-on-surface) 5%, transparent) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask-image: radial-gradient(720px 420px at 30% 20%, #000 30%, transparent 78%);
-  mask-image: radial-gradient(720px 420px at 30% 20%, #000 30%, transparent 78%);
-  pointer-events: none;
-}
-.hero-inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
-  gap: clamp(24px, 4vw, 52px);
-  align-items: center;
-}
-.hero-copy { min-width: 0; animation: hero-rise 0.7s var(--md-ease-out) both; }
-@keyframes hero-rise {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: none; }
-}
-.hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 5px 16px;
-  border-radius: var(--md-radius-full);
-  background: var(--md-glass);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  border: 1px solid color-mix(in srgb, #fff 55%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 65%, transparent), var(--md-shadow-1);
-  color: var(--md-on-surface-variant);
-  font-size: var(--md-type-label);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-html.dark .hero-eyebrow { border-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), var(--md-shadow-1); }
-.live-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
-  animation: live-pulse 2s ease-out infinite;
-}
-@keyframes live-pulse {
-  70% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-}
+.hero-top-mid { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--v3-muted); }
 .hero-title {
-  margin-top: 22px;
-  font-size: clamp(46px, 7.2vw, 84px);
-  font-weight: 900;
-  line-height: 1.04;
-  letter-spacing: -0.015em;
-  color: var(--md-on-surface);
+  margin-top: clamp(20px, 3.5vw, 40px);
+  font-size: clamp(40px, 8vw, 96px); font-weight: 900;
+  line-height: 1.02; letter-spacing: -0.03em; color: var(--v3-ink);
+  animation: hero-rise 0.7s var(--md-ease-out) 0.06s both;
 }
-.hero-title-accent {
-  background: linear-gradient(92deg, #7c5cff 0%, #00a8ff 52%, #ff5ca8 105%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.hero-title-dot { color: var(--v3-accent); -webkit-text-stroke: 1.5px rgba(17,17,16,0.35); }
+.hero-title-serif {
+  display: inline-block; margin-left: 0.18em;
+  font-size: 0.42em; letter-spacing: -0.01em; color: var(--v3-muted); vertical-align: baseline;
 }
-.hero-subtitle {
-  margin-top: 18px;
-  max-width: 34em;
-  font-size: clamp(15px, 1.6vw, 17px);
-  line-height: 1.75;
-  color: var(--md-on-surface-variant);
+@keyframes hero-rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+.hero-row {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(240px, 0.7fr);
+  gap: clamp(24px, 4vw, 56px); align-items: end;
+  margin-top: clamp(20px, 3vw, 34px);
+  animation: hero-rise 0.7s var(--md-ease-out) 0.14s both;
 }
-.hero-search { max-width: 560px; margin-top: 28px; text-align: left; }
-.hero-actions { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+.hero-subtitle { max-width: 32em; font-size: clamp(15px, 1.6vw, 17.5px); line-height: 1.8; color: var(--v3-muted); }
+.hero-search { max-width: 560px; margin-top: 24px; }
+.hero-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
 .hero-cta { min-height: 48px; padding: 12px 28px; font-size: 15px; }
-.hero-actions .btn-primary {
-  background: linear-gradient(120deg, #7c5cff, #5b8cff);
-  color: #fff;
-  box-shadow: 0 10px 26px rgba(124, 92, 255, 0.38);
-}
-.glass-btn {
-  background: var(--md-glass);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  border: 1px solid color-mix(in srgb, #fff 55%, transparent);
-  color: var(--md-on-surface);
-}
-html.dark .glass-btn { border-color: rgba(255, 255, 255, 0.16); }
-.hero-stats {
-  display: flex;
-  gap: clamp(26px, 5vw, 54px);
-  margin-top: 34px;
-  padding-top: 22px;
-  border-top: 1px solid color-mix(in srgb, var(--md-on-surface) 10%, transparent);
-}
-.hero-stat dd {
-  font-size: clamp(24px, 3vw, 32px);
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  color: var(--md-on-surface);
-  font-variant-numeric: tabular-nums;
-}
-.hero-stat dt { margin-top: 4px; font-size: var(--md-type-caption); letter-spacing: 0.16em; color: var(--md-on-surface-variant); }
+.hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--v3-line); }
+.hero-stat { padding: 18px 14px 4px 0; }
+.hero-stat + .hero-stat { border-left: 1px solid var(--v3-line); padding-left: 16px; }
+.hero-stat dd { font-size: clamp(26px, 3.2vw, 38px); font-weight: 900; line-height: 1.05; letter-spacing: -0.03em; color: var(--v3-ink); font-variant-numeric: tabular-nums; }
+.hero-stat dt { margin-top: 6px; white-space: nowrap; font-size: 10px; letter-spacing: 0.1em; }
 
-.hero-panel { display: grid; gap: 16px; min-width: 0; animation: hero-rise 0.7s var(--md-ease-out) 0.12s both; }
-.glass-card {
-  border-radius: 24px;
-  padding: 20px 22px;
-  background: color-mix(in srgb, var(--md-surface) 58%, transparent);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  border: 1px solid color-mix(in srgb, #fff 60%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent), 0 18px 40px rgba(60, 40, 140, 0.16);
-  transition: transform var(--md-motion) var(--md-ease-out), box-shadow var(--md-motion);
+/* 跑马灯标签带 */
+.marquee {
+  margin: clamp(26px, 3.5vw, 40px) calc(-1 * clamp(20px, 4.5vw, 56px)) 0;
+  border-top: 1px solid var(--v3-line);
+  overflow: hidden; padding: 12px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 }
-html.dark .glass-card {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 18px 40px rgba(0,0,0,0.4);
+.marquee-track { display: flex; width: max-content; animation: marquee 36s linear infinite; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-item { display: inline-flex; align-items: center; gap: 18px; padding-right: 18px; }
+.marquee-tag {
+  border: none; background: transparent; cursor: pointer; font-family: inherit;
+  font-size: 15px; font-weight: 800; letter-spacing: -0.01em; color: var(--v3-ink);
+  min-height: 36px; padding: 4px 2px; white-space: nowrap;
 }
-.glass-card.clickable { cursor: pointer; }
-.glass-card.clickable:hover { transform: translateY(-4px) rotate(-0.4deg); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent), 0 26px 52px rgba(60, 40, 140, 0.22); }
-.hot-card { transform: rotate(1.2deg); }
-.tags-card { transform: rotate(-1deg); }
-.tags-card:hover { transform: translateY(-3px) rotate(0deg); }
-.glass-card-head {
-  display: flex; align-items: center; justify-content: space-between;
-  font-size: 13px; font-weight: 800; letter-spacing: 0.1em;
-  color: var(--md-on-surface-variant);
+.marquee-tag:hover { background: var(--v3-accent); color: #111110; border-radius: 999px; padding: 4px 14px; }
+.marquee-star { color: var(--v3-muted); font-size: 12px; }
+
+/* ---------- 区块标题 ---------- */
+.section-head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.section-head-row .section-heading { margin-bottom: 20px; }
+.section-index { align-self: center; padding: 5px 12px; border: 1px solid var(--v3-line); border-radius: 999px; background: var(--v3-card); white-space: nowrap; }
+.more-link { font-size: 14px; font-weight: 800; text-decoration: none; white-space: nowrap; color: var(--v3-ink); }
+.more-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- 精选区 ---------- */
+.featured-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr); gap: 24px; align-items: stretch; }
+.featured-main { min-height: 100%; }
+.featured-list { list-style: none; display: flex; flex-direction: column; }
+.featured-list li {
+  flex: 1; display: flex; align-items: center; gap: 16px;
+  padding: 14px 6px; border-top: 1px solid var(--v3-line); cursor: pointer;
+  transition: background-color var(--md-motion-fast), padding-left var(--md-motion-fast);
 }
-.glass-badge {
-  font-size: 10px; letter-spacing: 0.18em; font-weight: 900; color: #fff;
-  background: linear-gradient(120deg, #ff5c5c, #ff5ca8);
-  padding: 3px 9px; border-radius: 999px;
-}
-.hot-card-title {
-  margin-top: 12px;
-  font-size: 19px; font-weight: 800; line-height: 1.45;
-  color: var(--md-on-surface);
+.featured-list li:last-child { border-bottom: 1px solid var(--v3-line); }
+.featured-list li:hover { background: var(--v3-card); padding-left: 14px; border-radius: 12px; }
+.featured-rank { flex: none; font-size: 13px; font-weight: 800; color: var(--v3-muted); }
+.featured-list li:first-child .featured-rank { color: var(--v3-ink); background: var(--v3-accent); border-radius: 999px; padding: 2px 9px; }
+.featured-item-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.featured-item-title {
+  font-size: 16.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.45; color: var(--v3-ink);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.hot-card-meta { margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--md-on-surface-variant); }
-.hero-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.hero-tag {
-  border: 1px solid color-mix(in srgb, var(--md-primary) 28%, transparent);
-  background: color-mix(in srgb, var(--md-primary) 10%, transparent);
-  color: var(--md-primary);
-  font-family: inherit; font-size: 13px; font-weight: 700;
-  min-height: 34px; padding: 6px 14px; border-radius: 999px; cursor: pointer;
-  transition: transform var(--md-motion-fast), background-color var(--md-motion-fast);
-}
-.hero-tag:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--md-primary) 18%, transparent); }
-.hero-tag:active { transform: scale(0.96); }
+.featured-arrow { flex: none; color: var(--v3-muted); transition: transform var(--md-motion-fast), color var(--md-motion-fast); }
+.featured-list li:hover .featured-arrow { transform: translate(2px, -2px); color: var(--v3-ink); }
+.featured-skeleton { min-height: 240px; }
 
-/* ---------- 区块标题：编辑式序号 ---------- */
-.section-head-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.section-head-row .section-heading { margin-bottom: 16px; }
-.section-index {
-  font-size: 12px; font-weight: 900; letter-spacing: 0.14em;
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--md-primary) 65%, transparent);
-  align-self: flex-start; margin-top: 4px;
+/* ---------- 筛选栏（粘性胶囊） ---------- */
+.filter-bar {
+  position: sticky; top: 74px; z-index: 60;
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px; margin-bottom: 22px; border-radius: 999px;
+  background: var(--v3-glass);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid var(--v3-line); box-shadow: var(--md-shadow-1);
 }
-.more-link { font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.shorts-logo { color: #e62117; }
-.shorts-row {
-  display: flex; gap: 14px; overflow-x: auto;
-  padding: 4px 2px 14px; scroll-snap-type: x proximity; scrollbar-width: none;
-}
-.shorts-row::-webkit-scrollbar { display: none; }
-.short-card { flex: none; width: 168px; scroll-snap-align: start; }
-.short-skeleton-cover { aspect-ratio: 9 / 16; height: auto; }
-
-/* ---------- 四流 Tab ---------- */
-.content-wrapper { display: flex; gap: 28px; align-items: flex-start; }
-.articles-section { flex: 1; min-width: 0; }
-.flow-head { align-items: baseline; }
-.flow-hint { font-size: 13px; color: var(--md-on-surface-variant); white-space: nowrap; }
-.flow-tabs {
-  position: sticky;
-  top: 72px; /* 避开 sticky Header（约60px） */
-  z-index: 60;
-  padding: 5px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: 999px;
-  background: var(--md-glass);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
-  box-shadow: var(--md-shadow-2);
-  margin-bottom: 20px;
-}
-.flow-tabs::-webkit-scrollbar { display: none; }
-.flow-tabs-track {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  min-width: 420px;
-}
-.flow-tab-indicator {
-  position: absolute;
-  top: 0; bottom: 0; left: 0;
-  width: calc((100% - 12px) / 4);
-  border-radius: 999px;
-  background: linear-gradient(120deg, #7c5cff, #5b8cff);
-  box-shadow: 0 8px 20px rgba(124, 92, 255, 0.4);
-  transform: translateX(calc(var(--tab-index) * (100% + 4px)));
-  transition: transform 0.38s cubic-bezier(0.22, 1.2, 0.36, 1);
-  pointer-events: none;
-}
+.flow-tabs { flex: none; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--v3-soft); }
 .flow-tab {
-  position: relative;
-  z-index: 1;
-  min-height: 46px;
-  border: none;
-  background: transparent;
-  border-radius: 999px;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--md-on-surface-variant);
-  cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  transition: color 0.25s;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-.flow-tab:hover { color: var(--md-on-surface); }
-.flow-tab.active { color: #fff; }
-.flow-tab:active { transform: scale(0.97); }
-.flow-tab-icon { font-size: 14px; }
-
-.login-banner {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; flex-wrap: wrap;
-  padding: 16px 20px; margin-bottom: 18px;
-  border-radius: 20px;
-  font-size: 14px; line-height: 1.6;
-  background: linear-gradient(120deg, color-mix(in srgb, #7c5cff 14%, var(--md-surface)), color-mix(in srgb, #00c2ff 12%, var(--md-surface)));
-  border: 1px solid color-mix(in srgb, #7c5cff 30%, transparent);
-  color: var(--md-on-surface);
-}
-
-.flow-body { animation: flow-in 0.35s var(--md-ease-out) both; }
-@keyframes flow-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
-.articles-list { display: grid; gap: 16px; }
-.flow-item {
-  position: relative;
-  min-width: 0;
-  animation: flow-in 0.45s var(--md-ease-out) both;
-  animation-delay: calc(var(--i) * 45ms);
-}
-.reason-chip {
-  position: absolute;
-  top: -10px; left: 18px; z-index: 2;
-  max-width: calc(100% - 36px);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  font-size: 12px; font-weight: 800; letter-spacing: 0.02em;
-  color: #fff;
-  background: linear-gradient(120deg, #7c5cff, #00a8ff);
-  padding: 4px 12px; border-radius: 999px;
-  box-shadow: 0 6px 16px rgba(124, 92, 255, 0.35);
-  pointer-events: none;
-}
-.hot-chip { background: linear-gradient(120deg, #ff5c5c, #ff8a3d); box-shadow: 0 6px 16px rgba(255, 92, 92, 0.32); }
-.follow-chip { background: linear-gradient(120deg, #00b894, #00a8ff); box-shadow: 0 6px 16px rgba(0, 184, 148, 0.3); }
-.flow-item :deep(.article-card),
-.flow-item :deep(.video-card) { border-radius: 22px; }
-.flow-item :deep(.article-card:hover) {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, #7c5cff 45%, transparent);
-  box-shadow: 0 20px 42px rgba(80, 60, 180, 0.16);
-}
-.load-more { display: flex; justify-content: center; margin-top: 24px; }
-.flow-end { text-align: center; margin-top: 24px; font-size: 13px; color: var(--md-on-surface-variant); }
-
-/* ---------- 侧栏 ---------- */
-.sidebar { width: 300px; flex: none; margin-top: 28px; position: sticky; top: 76px; }
-.sidebar-section {
-  background: var(--md-surface-container-low);
-  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
-  box-shadow: var(--md-shadow-1);
-  padding: 22px;
-  border-radius: 24px;
-  margin-bottom: 20px;
-  transition: transform var(--md-motion) var(--md-ease-out), box-shadow var(--md-motion);
-}
-.sidebar-section:hover { transform: translateY(-2px); box-shadow: var(--md-shadow-2); }
-.sidebar-section h3 { font-size: 16px; font-weight: 800; color: var(--md-on-surface); margin-bottom: 14px; }
-.hot-list { list-style: none; }
-.hot-list li {
-  display: flex; align-items: center; gap: 10px;
-  min-height: var(--md-touch);
-  padding: 8px; margin: 0 -8px;
-  border-radius: var(--md-radius-md);
-  border-bottom: 1px dashed color-mix(in srgb, var(--md-outline-variant) 65%, transparent);
-  cursor: pointer; font-size: 14px;
-  transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
-}
-.hot-list li:hover { background: var(--md-state-hover-neutral); transform: translateX(3px); }
-.hot-list li:last-child { border-bottom: none; }
-.hot-rank {
-  flex: none; width: 24px; height: 24px; line-height: 24px; text-align: center;
-  border-radius: var(--md-radius-sm);
-  background: var(--md-surface-container-highest);
-  color: var(--md-on-surface-variant);
-  font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
-}
-.hot-rank.top { color: #fff; box-shadow: var(--md-shadow-1); }
-.hot-list li:nth-child(1) .hot-rank { background: linear-gradient(140deg, #e8a13a, #d97b2f); }
-.hot-list li:nth-child(2) .hot-rank { background: linear-gradient(140deg, #9aa3b2, #6e7787); }
-.hot-list li:nth-child(3) .hot-rank { background: linear-gradient(140deg, #c98a5e, #a96a42); }
-.hot-title { flex: 1; min-width: 0; color: var(--md-on-surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hot-list li:hover .hot-title { color: var(--md-primary); }
-.hot-views { flex: none; color: var(--md-on-surface-variant); font-size: 12px; }
-.hot-empty { color: var(--md-on-surface-variant); font-size: 13px; }
-.tag-cloud { display: flex; flex-wrap: wrap; gap: 9px; }
-.cloud-tag {
-  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-  min-height: 36px; padding: 6px 14px;
-  border-radius: var(--md-radius-full);
-  cursor: pointer; font-family: inherit; font-weight: 600;
-  display: inline-flex; align-items: center; gap: 6px;
-  transition: transform var(--md-motion-fast), box-shadow var(--md-motion-fast);
-}
-.cloud-tag:hover { transform: translateY(-2px) rotate(-1deg); box-shadow: var(--md-shadow-1); }
-.cloud-tag:active { transform: scale(0.96); }
-.cloud-count { font-size: 11px; opacity: 0.75; }
-.category-list { list-style: none; }
-.category-list li { margin-bottom: 4px; }
-.category-list li a {
-  display: flex; align-items: center;
-  min-height: var(--md-touch);
-  padding: 8px 12px;
-  border-radius: var(--md-radius-md);
-  color: var(--md-on-surface);
-  text-decoration: none; font-size: 14px; font-weight: 600;
+  min-height: 40px; border: none; background: transparent; border-radius: 999px;
+  font-family: inherit; font-size: 14.5px; font-weight: 700; color: var(--v3-muted);
+  padding: 8px 20px; cursor: pointer; white-space: nowrap;
   transition: background-color var(--md-motion-fast), color var(--md-motion-fast), transform var(--md-motion-fast);
 }
-.category-list li a:hover { background: var(--md-state-hover); color: var(--md-primary); transform: translateX(3px); }
-.stats { display: flex; justify-content: space-around; }
-.stat-item { text-align: center; }
-.stat-value { display: block; font-size: 25px; font-weight: 900; color: var(--md-primary); font-variant-numeric: tabular-nums; }
-.stat-label { font-size: 12px; color: var(--md-on-surface-variant); }
+.flow-tab:hover { color: var(--v3-ink); }
+.flow-tab:active { transform: scale(0.96); }
+.flow-tab.active { background: var(--v3-ink); color: var(--v3-bg); font-weight: 800; }
+html.dark .flow-tab.active { background: var(--v3-accent); color: #111110; }
+.cat-row { flex: 1; min-width: 0; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.cat-row::-webkit-scrollbar { display: none; }
+.flow-hint { white-space: nowrap; }
+.login-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 16px 22px; margin-bottom: 20px; border-radius: 20px;
+  font-size: 14.5px; line-height: 1.7;
+  background: var(--v3-accent-soft); border: 1px solid var(--v3-line); color: var(--v3-ink);
+}
+.flow-body { animation: flow-in 0.35s var(--md-ease-out) both; }
+@keyframes flow-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-@media (max-width: 960px) {
-  .hero-inner { grid-template-columns: minmax(0, 1fr); }
-  .hero-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .content-wrapper { flex-direction: column; }
-  .sidebar { width: 100%; margin-top: 8px; position: static; }
-}
-@media (max-width: 640px) {
-  .hero { padding: 26px 20px 24px; border-radius: 26px; }
-  .hero-title { font-size: clamp(42px, 13vw, 56px); }
-  .hero-panel { grid-template-columns: minmax(0, 1fr); }
-  .hot-card, .tags-card { transform: none; }
-  .hero-actions .hero-cta { flex: 1 1 auto; padding: 12px 14px; }
-  .short-card { width: 132px; }
-  .flow-tabs {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-radius: 22px;
-  }
-  .flow-tabs::-webkit-scrollbar { display: none; }
-  .flow-tab { flex: 1 0 88px; }
-  /* 横滑时指示器宽度按单 Tab 最小宽计算，避免错位 */
-  .flow-tabs::-webkit-scrollbar { display: none; }
-.flow-tabs-track {
+/* 文章网格：首行 1 大（跨 2 列 2 行）+ 2 小，其余三列 */
+.articles-grid {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  min-width: 420px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px; grid-auto-flow: dense;
 }
-.flow-tab-indicator { width: 88px; }
+.flow-item { position: relative; min-width: 0; animation: flow-in 0.5s var(--md-ease-out) both; animation-delay: calc(var(--i) * 55ms); }
+.flow-item-lead { grid-column: span 2; grid-row: span 2; }
+.articles-grid :deep(.article-card) { flex-direction: column; gap: 0; padding: 12px; }
+.articles-grid :deep(.cover-wrap) { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 16px; }
+.articles-grid :deep(.article-info) { padding: 16px 8px 6px; }
+.articles-grid :deep(.article-card.featured .cover-wrap) { width: 100%; height: auto; }
+.articles-grid .flow-item-lead :deep(.cover-wrap) { aspect-ratio: 16 / 8.2; }
+.articles-grid .flow-item-lead :deep(.article-title) { font-size: clamp(22px, 2.6vw, 30px); }
+.articles-grid .flow-item-lead :deep(.article-summary) { -webkit-line-clamp: 3; font-size: 15px; }
+.reason-chip {
+  position: absolute; top: 22px; left: 22px; z-index: 2;
+  max-width: calc(100% - 44px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em;
+  color: #111110; background: var(--v3-accent);
+  padding: 4px 12px; border-radius: 999px; pointer-events: none;
+}
+.load-more { display: flex; justify-content: center; margin-top: 30px; }
+.flow-end { text-align: center; margin-top: 30px; }
+
+/* ---------- Shorts 专题带 ---------- */
+.shorts-row { display: flex; gap: 16px; overflow-x: auto; padding: 4px 2px 16px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.shorts-row::-webkit-scrollbar { display: none; }
+.short-card { flex: none; width: 176px; scroll-snap-align: start; }
+.short-skeleton-cover { aspect-ratio: 9 / 16; height: auto; }
+
+/* ---------- 标签与分类索引 ---------- */
+.index-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr); gap: 24px; align-items: start; }
+.index-block { background: var(--v3-card); border: 1px solid var(--v3-line); border-radius: 24px; padding: 24px; }
+.index-block-title { padding-bottom: 14px; border-bottom: 1px solid var(--v3-line); margin-bottom: 18px; }
+.tag-cloud { display: flex; flex-wrap: wrap; gap: 9px; }
+.cloud-tag {
+  border: 1px solid var(--v3-line); background: var(--v3-bg); color: var(--v3-ink);
+  min-height: 38px; padding: 7px 16px; border-radius: 999px;
+  cursor: pointer; font-family: inherit; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 7px;
+  transition: transform var(--md-motion-fast), background-color var(--md-motion-fast), border-color var(--md-motion-fast);
+}
+.cloud-tag:hover { transform: translateY(-2px); background: var(--v3-accent); color: #111110; border-color: var(--v3-accent); }
+.cloud-tag:active { transform: scale(0.96); }
+.cloud-count { font-family: var(--md-font-mono); font-size: 11px; opacity: 0.65; }
+.category-list { list-style: none; }
+.category-list li a {
+  display: flex; align-items: center; gap: 14px; min-height: 48px;
+  padding: 10px 6px; border-top: 1px solid var(--v3-line);
+  color: var(--v3-ink); text-decoration: none; font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em;
+  transition: padding-left var(--md-motion-fast), background-color var(--md-motion-fast);
+}
+.category-list li:first-child a { border-top: none; }
+.category-list li a:hover { padding-left: 14px; background: var(--v3-bg); border-radius: 10px; }
+.category-name { flex: 1; }
+
+/* ---------- 移动布局 ---------- */
+@media (max-width: 1020px) {
+  .articles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow-item-lead { grid-column: span 2; grid-row: auto; }
+  .featured-grid, .index-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .hero { border-radius: 26px; }
+  .hero-title-serif { display: block; margin: 8px 0 0; font-size: 0.38em; }
+  .hero-row { grid-template-columns: minmax(0, 1fr); }
+  .hero-top-mid { display: none; }
+  .articles-grid { grid-template-columns: minmax(0, 1fr); }
+  .flow-item-lead { grid-column: auto; }
+  .filter-bar { flex-direction: column; align-items: stretch; border-radius: 26px; top: 118px; }
+  .flow-tabs { overflow-x: auto; scrollbar-width: none; }
+  .flow-tabs::-webkit-scrollbar { display: none; }
+  .flow-tab { flex: 1 0 auto; padding: 8px 14px; }
+  .short-card { width: 140px; }
   .flow-hint { display: none; }
 }
+html[data-view='mobile'] .hero-row { grid-template-columns: minmax(0, 1fr); }
+html[data-view='mobile'] .hero-title { font-size: clamp(40px, 13vw, 64px); }
+html[data-view='mobile'] .hero-title-serif { display: block; margin: 8px 0 0; }
+html[data-view='mobile'] .articles-grid { grid-template-columns: minmax(0, 1fr); }
+html[data-view='mobile'] .flow-item-lead { grid-column: auto; grid-row: auto; }
+html[data-view='mobile'] .featured-grid, html[data-view='mobile'] .index-grid { grid-template-columns: minmax(0, 1fr); }
+html[data-view='mobile'] .filter-bar { flex-direction: column; align-items: stretch; border-radius: 26px; top: 122px; }
+html[data-view='mobile'] .flow-tabs { overflow-x: auto; scrollbar-width: none; }
+html[data-view='mobile'] .flow-tab { flex: 1 0 auto; min-height: 44px; }
+html[data-view='mobile'] .short-card { width: 140px; }
 @media (prefers-reduced-motion: reduce) {
-  .hero-orb, .live-dot, .hero-copy, .hero-panel, .flow-body, .flow-item { animation: none; }
-  .flow-tabs::-webkit-scrollbar { display: none; }
-.flow-tabs-track {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  min-width: 420px;
-}
-.flow-tab-indicator { transition: none; }
+  .marquee-track { animation: none; flex-wrap: wrap; width: auto; }
+  .hero-top, .hero-title, .hero-row, .flow-body, .flow-item { animation: none; }
 }
 </style>

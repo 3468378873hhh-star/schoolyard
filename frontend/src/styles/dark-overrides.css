@@ -1,6 +1,5 @@
-/* 旧页面深色适配（v2.7.0 从 App.vue 拆出：仅暗色模式时动态加载，
-   浅色首屏不背这部分体积；目标均为懒加载页面组件） */
-/* ============ 旧页面深色适配（Category/UserProfile/Login/Register/admin） ============ */
+/* 深色兜底（v3.0.0）：仅暗色时动态加载，处理少数旧页面硬编码类。
+   主题令牌本身已在 design-system.css 的 html.dark 中完整定义。 */
 html.dark .article-card,
 html.dark .sidebar-section,
 html.dark .article-content,
@@ -9,12 +8,14 @@ html.dark .login-container,
 html.dark .register-container,
 html.dark .profile-card,
 html.dark .profile-section,
+html.dark .profile-content,
 html.dark .admin-card,
-html.dark .form-container {
-  background: var(--md-surface-container-low) !important;
+html.dark .form-container,
+html.dark .feed-card {
+  background: var(--v3-card) !important;
+  border-color: var(--v3-line) !important;
   box-shadow: none;
 }
-
 html.dark .article-title,
 html.dark .hot-title,
 html.dark .article-body,
@@ -24,35 +25,20 @@ html.dark .category-title,
 html.dark .login-title,
 html.dark .register-title,
 html.dark .username {
-  color: var(--md-on-surface) !important;
+  color: var(--v3-ink) !important;
 }
-
 html.dark .article-summary,
-html.dark .sidebar-section h3,
 html.dark .article-meta,
 html.dark .comment-meta {
-  color: var(--md-on-surface-variant) !important;
+  color: var(--v3-muted) !important;
 }
-
-html.dark .category {
-  background: var(--md-surface-container-high) !important;
-  color: var(--md-on-surface) !important;
-}
-
 html.dark .search-input,
 html.dark .comment-input,
 html.dark .form-input,
 html.dark .form-textarea,
 html.dark .form-select {
-  background: var(--md-surface-container-low);
-  color: var(--md-on-surface);
-  border-color: var(--md-outline-variant);
+  background: var(--v3-card);
+  color: var(--v3-ink);
+  border-color: var(--v3-line);
 }
-
-html.dark .hot-list li {
-  border-bottom-color: var(--md-outline-variant);
-}
-html.dark .hot-rank {
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface-variant);
-}
+html.dark .hot-list li { border-bottom-color: var(--v3-line); }

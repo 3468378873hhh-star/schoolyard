@@ -416,4 +416,7 @@ watch(() => route.query, (query) => {
     gap: 14px;
   }
 }
+
+/* v3.0.0 */ .search-page { color: var(--v3-ink); }
+
 </style>

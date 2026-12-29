@@ -741,7 +741,7 @@ const goKeywordSearch = (word) => {
   left: 0;
   height: 3px;
   border-radius: 0 var(--md-radius-full) var(--md-radius-full) 0;
-  background: linear-gradient(90deg, var(--md-primary), var(--md-tertiary));
+  background: var(--v3-accent);
   box-shadow: 0 1px 8px color-mix(in srgb, var(--md-primary) 55%, transparent);
   z-index: 1100;
   transition: width 0.1s linear;
@@ -755,10 +755,10 @@ const goKeywordSearch = (word) => {
   margin-bottom: 24px;
 }
 .article-title {
-  font-size: clamp(26px, 4vw, 34px);
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  line-height: 1.35;
+  font-size: clamp(30px, 4.6vw, 44px);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
   color: var(--md-on-surface);
   margin-bottom: 20px;
 }
@@ -781,9 +781,7 @@ const goKeywordSearch = (word) => {
   font-size: 16px;
   color: var(--md-on-surface);
 }
-.author-info:hover .author-name {
-  color: var(--md-primary);
-}
+.author-info:hover .author-name { text-decoration: underline; text-underline-offset: 3px; }
 .author-sub {
   font-size: 13px;
   color: var(--md-on-surface-variant);
@@ -889,7 +887,7 @@ const goKeywordSearch = (word) => {
 .article-body :deep(h2) {
   font-size: 22px;
   padding-left: 12px;
-  border-left: 4px solid var(--md-primary);
+  border-left: 5px solid var(--v3-accent);
 }
 .article-body :deep(h3) { font-size: 19px; }
 .article-body :deep(h4) { font-size: 17px; }
@@ -897,7 +895,7 @@ const goKeywordSearch = (word) => {
   color: var(--md-primary);
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: color-mix(in srgb, var(--md-primary) 45%, transparent);
+  text-decoration-color: var(--v3-accent); text-decoration-thickness: 2px;
 }
 .article-body :deep(a:hover) { text-decoration-color: var(--md-primary); }
 .article-body :deep(blockquote) {
@@ -1208,4 +1206,11 @@ html.dark .favorite-btn.active {
 }
 .tool-chip:active { transform: scale(0.94); background: var(--md-state-press); }
 .action-btn:active { transform: scale(0.96); }
+
+/* v3.0.0 编辑式细节 */
+.article-meta { font-family: var(--md-font-mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; padding: 14px 0; border-top: 1px solid var(--v3-line); border-bottom: 1px solid var(--v3-line); }
+.category { background: var(--v3-ink); color: var(--v3-bg); font-weight: 800; }
+html.dark .category { background: var(--v3-accent); color: #111110; }
+.article-content, .comments-section { border-color: var(--v3-line); border-radius: 28px; }
+
 </style>

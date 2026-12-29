@@ -213,7 +213,7 @@ const removeTag = (tag) => {
 const addNewTag = async () => {
   if (!newTagName.value.trim()) return
   
-  const colors = ['#667eea', '#f093fb', '#f5576c', '#4facfe', '#43e97b', '#fa709a', '#fee140', '#a8edea', '#fed6e3']
+  const colors = ['#111110', '#5a7d00', '#0f766e', '#7c3aed', '#c2410c', '#be185d', '#1d4ed8', '#a16207']
   const color = colors[Math.floor(Math.random() * colors.length)]
   
   try {
@@ -350,8 +350,8 @@ const deleteArticle = async (id) => {
 }
 
 .add-btn {
-  background: #667eea;
-  color: white;
+  background: var(--v3-accent);
+  color: #111110;
   padding: 10px 20px;
   border: none;
   border-radius: 8px;
@@ -359,16 +359,16 @@ const deleteArticle = async (id) => {
 }
 
 .add-btn:hover {
-  background: #5568d3;
+  background: #aede3a;
 }
 
 .status-publish {
-  color: #48bb78;
+  color: var(--md-success);
   font-weight: bold;
 }
 
 .status-draft {
-  color: #ed8936;
+  color: var(--md-warning);
   font-weight: bold;
 }
 
@@ -382,12 +382,12 @@ const deleteArticle = async (id) => {
 }
 
 .edit-btn {
-  background: #4299e1;
-  color: white;
+  background: var(--v3-ink);
+  color: var(--v3-bg);
 }
 
 .delete-btn {
-  background: #e53e3e;
+  background: #d92d20;
   color: white;
 }
 
@@ -405,12 +405,12 @@ const deleteArticle = async (id) => {
 
 .form-item label {
   font-size: 14px;
-  color: #666;
+  color: var(--v3-muted);
 }
 
 .form-input {
   padding: 10px 15px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--v3-line);
   border-radius: 8px;
   font-size: 14px;
 }
@@ -428,7 +428,7 @@ const deleteArticle = async (id) => {
 
 .toolbar-btn {
   padding: 8px 15px;
-  background: #f0f0f0;
+  background: var(--v3-soft);
   border: none;
   border-radius: 5px;
   cursor: pointer;
@@ -491,15 +491,15 @@ const deleteArticle = async (id) => {
 .new-tag-input {
   flex: 1;
   padding: 8px 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--v3-line);
   border-radius: 5px;
   font-size: 13px;
 }
 
 .add-tag-btn {
   padding: 8px 15px;
-  background: #667eea;
-  color: white;
+  background: var(--v3-accent);
+  color: #111110;
   border: none;
   border-radius: 5px;
   cursor: pointer;
@@ -519,8 +519,8 @@ const deleteArticle = async (id) => {
 .upload-label {
   display: inline-block;
   padding: 10px 20px;
-  background: #f0f0f0;
-  border: 1px dashed #ddd;
+  background: var(--v3-soft);
+  border: 1px dashed var(--v3-line);
   border-radius: 8px;
   cursor: pointer;
   text-align: center;
@@ -541,7 +541,7 @@ const deleteArticle = async (id) => {
 
 .remove-img-btn {
   padding: 5px 12px;
-  background: #e53e3e;
+  background: #d92d20;
   color: white;
   border: none;
   border-radius: 5px;
@@ -562,17 +562,22 @@ const deleteArticle = async (id) => {
 
 .cancel-btn {
   padding: 10px 20px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--v3-line);
   border-radius: 8px;
   cursor: pointer;
 }
 
 .submit-btn {
-  background: #667eea;
-  color: white;
+  background: var(--v3-accent);
+  color: #111110;
   padding: 10px 20px;
   border: none;
   border-radius: 8px;
   cursor: pointer;
 }
+
+/* v3.0.0 后台统一 */
+button { border-radius: 999px !important; font-family: inherit; }
+input, select, textarea { border-radius: 12px !important; background: var(--v3-card); color: var(--v3-ink); }
+
 </style>

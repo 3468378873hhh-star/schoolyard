@@ -16,18 +16,7 @@
     <!-- 命令面板（v2.7.0）：首次唤起才加载 chunk，不进首屏包 -->
     <component :is="paletteComp" v-if="paletteComp" :open="paletteOpen" @close="paletteOpen = false" />
     <div class="floating-actions">
-      <button
-        class="float-btn"
-        :title="isMobileView ? '切换到桌面版' : '切换到移动版'"
-        :aria-label="isMobileView ? '切换到桌面版' : '切换到移动版'"
-        @click="toggleViewMode"
-      >
-        {{ isMobileView ? '🖥️' : '📱' }}
-      </button>
-      <button class="float-btn" :title="darkMode ? '切换浅色模式' : '切换暗色模式'" @click="toggleDarkMode">
-        {{ darkMode ? '☀️' : '🌙' }}
-      </button>
-      <button v-show="showBackTop" class="float-btn" title="回到顶部" @click="backToTop">⬆️</button>
+      <button v-show="showBackTop" class="float-btn" title="回到顶部" aria-label="回到顶部" @click="backToTop">↑ 顶部</button>
     </div>
   </div>
 </template>
@@ -35,7 +24,8 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { initDeviceView, isMobileView, toggleViewMode } from './utils/device.ts'
+import { initDeviceView, isMobileView } from './utils/device.ts'
+import { applyTheme } from './utils/theme.js'
 
 const route = useRoute()
 
@@ -80,21 +70,7 @@ const viewKey = computed(() =>
   PARAM_ROUTES.includes(route.name) ? `${route.name}:${route.params.id}` : String(route.name || route.path)
 )
 
-// 暗色模式：localStorage 持久化，html.dark 配合 Element Plus 暗色变量
-const darkMode = ref(localStorage.getItem('campus-blog-theme') === 'dark')
-let darkCssLoaded = false
-const applyTheme = () => {
-  document.documentElement.classList.toggle('dark', darkMode.value)
-  if (darkMode.value && !darkCssLoaded) {
-    darkCssLoaded = true
-    import('./styles/dark-overrides.css')
-  }
-}
-const toggleDarkMode = () => {
-  darkMode.value = !darkMode.value
-  localStorage.setItem('campus-blog-theme', darkMode.value ? 'dark' : 'light')
-  applyTheme()
-}
+// 深浅双模见 utils/theme.js（顶栏切换，localStorage 记住偏好）
 
 // 回到顶部
 const showBackTop = ref(false)
@@ -136,7 +112,7 @@ onUnmounted(() => {
 
 .main-content {
   flex: 1;
-  padding: var(--md-space-6) 20px var(--md-space-7);
+  padding: 28px 20px var(--md-space-7);
   max-width: var(--md-content-max);
   margin: 0 auto;
   width: 100%;
@@ -155,20 +131,21 @@ onUnmounted(() => {
 }
 
 .float-btn {
-  width: var(--md-touch);
-  height: var(--md-touch);
-  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
-  border-radius: var(--md-radius-lg);
-  background: var(--md-glass-strong);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  color: var(--md-on-surface);
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--v3-line);
+  border-radius: 999px;
+  background: var(--v3-ink);
+  color: var(--v3-bg);
   box-shadow: var(--md-shadow-2);
-  font-size: 18px;
+  font-size: 13px;
+  font-weight: 800;
+  font-family: inherit;
   cursor: pointer;
   transition: transform var(--md-motion-fast), box-shadow var(--md-motion-fast);
   pointer-events: auto;
 }
+html.dark .float-btn { background: var(--v3-accent); color: #111110; border-color: var(--v3-accent); }
 .float-btn:hover { transform: translateY(-2px); box-shadow: var(--md-shadow-3); }
 .float-btn:active { transform: scale(0.94); }
 
@@ -176,24 +153,24 @@ onUnmounted(() => {
 .header-placeholder {
   height: 60px;
 }
-.is-mobile-view .header-placeholder { height: 104px; }
+.is-mobile-view .header-placeholder { height: 112px; }
 .is-mobile-view .main-content {
-  padding: 14px 14px calc(96px + env(safe-area-inset-bottom));
+  padding: 14px 14px calc(112px + env(safe-area-inset-bottom));
 }
 .is-mobile-view .floating-actions {
-  bottom: calc(92px + env(safe-area-inset-bottom));
+  bottom: calc(96px + env(safe-area-inset-bottom));
   right: 14px;
 }
 .is-mobile-view .footer {
-  margin-bottom: 64px;
+  margin-bottom: 84px;
 }
 /* PC 上强制移动版：内容收成手机宽居中呈现 */
 @media (min-width: 769px) {
   .is-mobile-view {
     max-width: 520px;
     margin: 0 auto;
-    border-left: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
-    border-right: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+    border-left: 1px solid var(--v3-line);
+    border-right: 1px solid var(--v3-line);
     box-shadow: var(--md-shadow-3);
   }
   .is-mobile-view .floating-actions {

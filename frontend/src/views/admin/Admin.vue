@@ -60,7 +60,7 @@ const logout = async () => {
 
 .sidebar {
   width: 250px;
-  background: linear-gradient(180deg, #2d3748 0%, #1a202c 100%);
+  background: radial-gradient(420px 260px at 110% -10%, rgba(198,242,78,0.28), transparent 60%), linear-gradient(180deg, #17171a 0%, #0e0e10 100%);
   color: white;
   padding: 20px;
 }
@@ -92,8 +92,8 @@ const logout = async () => {
 }
 
 .nav-item.active {
-  background: #667eea;
-  color: white;
+  background: var(--v3-accent);
+  color: #111110;
 }
 
 .logout-btn {
@@ -101,7 +101,7 @@ const logout = async () => {
   margin-top: 30px;
   width: 100%;
   padding: 12px;
-  background: #e53e3e;
+  background: #d92d20;
   color: white;
   border: none;
   border-radius: 8px;
@@ -109,12 +109,22 @@ const logout = async () => {
 }
 
 .logout-btn:hover {
-  background: #c53030;
+  background: #b42318;
 }
 
 .main {
   flex: 1;
   padding: 20px;
-  background: #f5f5f5;
+  background: var(--v3-soft);
 }
+
+/* v3.0.0 后台统一 */
+button { border-radius: 999px !important; font-family: inherit; }
+input, select, textarea { border-radius: 12px !important; background: var(--v3-card); color: var(--v3-ink); }
+
+
+.admin-main, .main-content { background: var(--v3-bg); color: var(--v3-ink); }
+.nav-item { border-radius: 999px; }
+.nav-item.active { background: var(--v3-accent); color: #111110; font-weight: 800; }
+
 </style>

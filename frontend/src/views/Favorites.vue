@@ -144,4 +144,11 @@ onMounted(async () => {
     gap: 14px;
   }
 }
+
+/* v3.0.0 胶囊 Tab */
+.channel-tabs { border-bottom: none; gap: 8px; }
+.tab-btn { border: 1px solid var(--v3-line); border-radius: 999px; background: var(--v3-card); padding: 10px 24px; margin-bottom: 0; min-height: 44px; }
+.tab-btn.active { background: var(--v3-ink); color: var(--v3-bg); border-color: var(--v3-ink); font-weight: 800; }
+html.dark .tab-btn.active { background: var(--v3-accent); color: #111110; border-color: var(--v3-accent); }
+
 </style>

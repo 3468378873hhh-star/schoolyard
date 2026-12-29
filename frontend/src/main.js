@@ -25,5 +25,21 @@ const app = createApp({
   render: () => h(ElConfigProvider, { locale: zhCn }, { default: () => h(App) })
 })
 
+// 滚动入场（v3.0.0）：v-reveal 元素进入视口时加 .is-in，stagger 由 --i 控制
+app.directive('reveal', {
+  mounted(el) {
+    el.classList.add('reveal')
+    if (!('IntersectionObserver' in window)) { el.classList.add('is-in'); return }
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) { el.classList.add('is-in'); io.disconnect() }
+      }
+    }, { threshold: 0.08, rootMargin: '0px 0px -6% 0px' })
+    io.observe(el)
+    el._revealIo = io
+  },
+  unmounted(el) { el._revealIo?.disconnect() }
+})
+
 app.use(router)
 app.mount('#app')

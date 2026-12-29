@@ -1,7 +1,8 @@
 <template>
   <div class="register-page">
     <div class="register-container">
-      <h1 class="register-title">用户注册</h1>
+      <p class="mono-meta auth-eyebrow">Campus Journal — Join us</p>
+      <h1 class="register-title">加入校园博客<span class="auth-dot">.</span></h1>
       <form @submit.prevent="handleRegister" class="register-form">
         <div class="form-item">
           <label>用户名</label>
@@ -315,7 +316,7 @@ const goToLogin = () => {
 .form-input:focus {
   outline: none;
   border-color: var(--md-primary);
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 0 0 3px rgba(198, 242, 78, 0.5);
 }
 
 .form-input.error {
@@ -362,7 +363,7 @@ const goToLogin = () => {
 }
 
 .strength-bar.empty {
-  background: #eee;
+  background: var(--v3-soft);
 }
 
 .strength-bar.weak {
@@ -387,8 +388,8 @@ const goToLogin = () => {
 }
 
 .register-btn {
-  background: var(--md-primary);
-  color: white;
+  background: var(--v3-accent);
+  color: #111110;
   padding: 12px;
   border: none;
   border-radius: 8px;
@@ -430,4 +431,14 @@ const goToLogin = () => {
 .login-link a:hover {
   text-decoration: underline;
 }
+
+/* v3.0.0 */
+.register-container { border: 1px solid var(--v3-line); border-radius: 28px; box-shadow: var(--md-shadow-2); background: var(--v3-card); }
+.auth-eyebrow { margin-bottom: 10px; }
+.register-title { text-align: left; font-size: 32px; font-weight: 900; letter-spacing: -0.03em; margin-bottom: 28px; color: var(--v3-ink); }
+.auth-dot { color: var(--v3-accent); -webkit-text-stroke: 1px rgba(17,17,16,0.35); }
+.form-input { border-radius: 14px; border-color: var(--v3-line); background: var(--v3-card); color: var(--v3-ink); min-height: 48px; }
+.form-input:focus { border-color: var(--v3-ink); }
+.register-btn { border-radius: 999px; font-weight: 900; min-height: 50px; }
+
 </style>

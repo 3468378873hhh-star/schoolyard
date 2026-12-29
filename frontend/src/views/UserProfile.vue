@@ -373,9 +373,9 @@ const getUsername = (id) => {
 }
 
 .profile-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 15px;
-  padding: 40px;
+  background: radial-gradient(560px 300px at 88% -20%, rgba(198,242,78,0.55), transparent 60%), radial-gradient(480px 280px at -10% 115%, rgba(94,234,212,0.35), transparent 60%), linear-gradient(135deg, #17171a 0%, #23231c 100%);
+  border-radius: 28px;
+  padding: 44px 40px;
   color: white;
   text-align: center;
   margin-bottom: 20px;
@@ -409,7 +409,8 @@ const getUsername = (id) => {
   right: 5px;
   width: 35px;
   height: 35px;
-  background: #667eea;
+  background: var(--v3-accent);
+  color: #111110;
   border-radius: 50%;
   border: 3px solid white;
   cursor: pointer;
@@ -420,7 +421,7 @@ const getUsername = (id) => {
 }
 
 .upload-label:hover {
-  background: #5568d3;
+  background: #aede3a;
 }
 
 .upload-icon {
@@ -479,7 +480,7 @@ const getUsername = (id) => {
 
 .edit-btn {
   background: var(--md-surface-container-low);
-  color: #667eea;
+  color: var(--v3-ink);
 }
 
 .edit-btn:hover {
@@ -494,7 +495,7 @@ const getUsername = (id) => {
 
 .follow-btn:hover {
   background: var(--md-surface-container-low);
-  color: #667eea;
+  color: var(--v3-ink);
 }
 
 .follow-btn.following {
@@ -514,7 +515,7 @@ const getUsername = (id) => {
 
 .tabs {
   display: flex;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--v3-line);
   margin-bottom: 20px;
 }
 
@@ -524,12 +525,12 @@ const getUsername = (id) => {
   background: none;
   font-size: 16px;
   cursor: pointer;
-  color: #999;
+  color: var(--v3-muted);
   position: relative;
 }
 
 .tab.active {
-  color: #667eea;
+  color: var(--v3-ink);
   font-weight: bold;
 }
 
@@ -540,7 +541,7 @@ const getUsername = (id) => {
   left: 0;
   right: 0;
   height: 2px;
-  background: #667eea;
+  background: var(--v3-ink);
 }
 
 .articles-list {
@@ -550,7 +551,7 @@ const getUsername = (id) => {
 
 .article-card {
   padding: 20px;
-  border: 1px solid #eee;
+  border: 1px solid var(--v3-line);
   border-radius: 10px;
   cursor: pointer;
   transition: box-shadow 0.3s;
@@ -563,12 +564,12 @@ const getUsername = (id) => {
 .article-title {
   margin: 0 0 10px;
   font-size: 18px;
-  color: #333;
+  color: var(--v3-ink);
 }
 
 .article-summary {
   margin: 0 0 15px;
-  color: #666;
+  color: var(--v3-muted);
   font-size: 14px;
   line-height: 1.5;
   display: -webkit-box;
@@ -581,13 +582,13 @@ const getUsername = (id) => {
   display: flex;
   gap: 20px;
   font-size: 13px;
-  color: #999;
+  color: var(--v3-muted);
 }
 
 .empty-state {
   text-align: center;
   padding: 50px;
-  color: #999;
+  color: var(--v3-muted);
 }
 
 .profile-form {
@@ -604,12 +605,12 @@ const getUsername = (id) => {
 
 .form-item label {
   font-size: 14px;
-  color: #666;
+  color: var(--v3-muted);
 }
 
 .form-input {
   padding: 10px 15px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--v3-line);
   border-radius: 8px;
   font-size: 14px;
 }
@@ -623,14 +624,14 @@ const getUsername = (id) => {
 
 .cancel-btn {
   padding: 10px 20px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--v3-line);
   border-radius: 8px;
   cursor: pointer;
 }
 
 .submit-btn {
-  background: #667eea;
-  color: white;
+  background: var(--v3-accent);
+  color: #111110;
   padding: 10px 20px;
   border: none;
   border-radius: 8px;
@@ -646,13 +647,13 @@ const getUsername = (id) => {
   display: flex;
   align-items: center;
   padding: 15px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--v3-line);
   cursor: pointer;
   transition: background 0.2s;
 }
 
 .follow-item:hover {
-  background: #f9f9f9;
+  background: var(--v3-soft);
 }
 
 .follow-avatar {
@@ -670,11 +671,21 @@ const getUsername = (id) => {
 
 .follow-name {
   font-weight: bold;
-  color: #333;
+  color: var(--v3-ink);
 }
 
 .follow-username {
   font-size: 13px;
-  color: #999;
+  color: var(--v3-muted);
 }
+
+/* v3.0.0 */
+.username { font-size: 30px; font-weight: 900; letter-spacing: -0.02em; }
+.profile-content { border: 1px solid var(--v3-line); border-radius: 24px; background: var(--v3-card); }
+.action-btn { border-radius: 999px; font-weight: 800; min-height: 46px; }
+.follow-btn { background: var(--v3-accent); color: #111110; border-color: var(--v3-accent); }
+.follow-btn:hover { background: var(--v3-card); color: var(--v3-ink); }
+.tab { font-weight: 700; }
+.tab.active { color: var(--v3-ink); font-weight: 900; }
+
 </style>

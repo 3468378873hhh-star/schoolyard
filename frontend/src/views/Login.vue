@@ -1,7 +1,8 @@
 <template>
   <div class="login-page">
     <div class="login-container">
-      <h1 class="login-title">登录</h1>
+      <p class="mono-meta auth-eyebrow">Campus Journal — Welcome back</p>
+      <h1 class="login-title">欢迎回来<span class="auth-dot">.</span></h1>
       <form @submit.prevent="handleLogin" class="login-form">
         <div class="form-item">
           <label>用户名</label>
@@ -187,5 +188,15 @@ const goToRegister = () => {
 .register-link a:hover {
   text-decoration: underline;
 }
+
+
+/* v3.0.0 */
+.login-container { border-color: var(--v3-line); border-radius: 28px; box-shadow: var(--md-shadow-2); }
+.auth-eyebrow { margin-bottom: 10px; }
+.login-title { text-align: left; font-size: 34px; font-weight: 900; letter-spacing: -0.03em; margin-bottom: 28px; }
+.auth-dot { color: var(--v3-accent); -webkit-text-stroke: 1px rgba(17,17,16,0.35); }
+.form-input { border-radius: 14px; border-color: var(--v3-line); background: var(--v3-card); }
+.form-input:focus { border-color: var(--v3-ink); }
+.login-btn { background: var(--v3-accent); color: #111110; border-radius: 999px; font-weight: 900; min-height: 50px; }
 
 </style>

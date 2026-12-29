@@ -1,13 +1,12 @@
 <template>
   <header class="header">
     <div class="header-content">
-      <div class="logo">
-        <router-link to="/">
-          <span class="logo-mark">🎓</span>
-          <span class="logo-text">校园博客</span>
-        </router-link>
-      </div>
-      <nav class="nav">
+      <router-link to="/" class="logo" aria-label="校园博客首页">
+        <span class="logo-mark">校</span>
+        <span class="logo-text">校园博客</span>
+        <span class="logo-serif serif-it">Campus Journal</span>
+      </router-link>
+      <nav class="nav" aria-label="主导航">
         <router-link to="/" class="nav-item" :class="{ active: activeNav === 'home' }">首页</router-link>
         <router-link to="/videos" class="nav-item" :class="{ active: activeNav === 'videos' }">视频</router-link>
         <router-link to="/feed" class="nav-item" :class="{ active: activeNav === 'feed' }">动态</router-link>
@@ -19,37 +18,31 @@
           :to="`/category/${category.id}`"
           class="nav-item nav-category"
           :class="{ active: activeNav === `category:${category.id}` }"
-        >
-          {{ category.name }}
-        </router-link>
+        >{{ category.name }}</router-link>
       </nav>
-      <button
-        class="btn-outline small palette-btn"
-        title="快速搜索（Ctrl / ⌘ + K）"
-        aria-label="快速搜索"
-        @click="openPalette"
-      >
-        <span aria-hidden="true">🔍</span>
-        <span class="palette-btn-text">搜索</span>
-        <kbd class="palette-kbd">Ctrl K</kbd>
+      <button class="icon-pill" title="快速搜索（Ctrl / ⌘ + K）" aria-label="快速搜索" @click="openPalette">
+        <span aria-hidden="true">⌕</span><span class="palette-btn-text">搜索</span><kbd>Ctrl K</kbd>
       </button>
-      <button class="btn-outline small view-switch-btn" title="切换到移动版" aria-label="切换到移动版" @click="toggleViewMode">
-        <span aria-hidden="true">📱</span><span class="view-switch-text">移动版</span>
+      <button class="icon-pill theme-pill" :title="darkMode ? '切换浅色模式' : '切换深色模式'" :aria-label="darkMode ? '切换浅色模式' : '切换深色模式'" @click="toggleDarkMode">
+        <span aria-hidden="true">{{ darkMode ? '☀' : '☾' }}</span><span class="palette-btn-text">{{ darkMode ? '浅色' : '深色' }}</span>
+      </button>
+      <button class="icon-pill view-switch-btn" title="切换到移动版" aria-label="切换到移动版" @click="toggleViewMode">
+        <span aria-hidden="true">▭</span><span class="view-switch-text">移动版</span>
       </button>
       <div class="user-actions">
         <template v-if="!currentUser">
-          <button class="btn-tonal small" @click="router.push('/register')">注册</button>
+          <button class="btn-outline small" @click="router.push('/register')">注册</button>
           <button class="btn-primary small" @click="router.push('/login')">登录</button>
         </template>
         <template v-else>
-          <router-link to="/write" class="action-link hide-mobile" title="写文章">✍️ 写文章</router-link>
-          <router-link to="/publish-video" class="action-link hide-mobile" title="发布视频">🎬 发布视频</router-link>
-          <router-link to="/notifications" class="bell-link" title="通知">
+          <router-link to="/write" class="action-link hide-mobile" title="写文章">写文章</router-link>
+          <router-link to="/publish-video" class="action-link hide-mobile" title="发布视频">发布视频</router-link>
+          <router-link to="/notifications" class="bell-link" title="通知" aria-label="通知">
             <span class="bell-icon">🔔</span>
             <span v-if="unreadCount > 0" class="bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
           </router-link>
           <div class="user-menu" ref="menuRef">
-            <button class="avatar-btn" @click="menuOpen = !menuOpen">
+            <button class="avatar-btn" aria-label="用户菜单" @click="menuOpen = !menuOpen">
               <UserAvatar :avatar="currentUser.avatar" :name="currentUser.nickname || currentUser.username" :size="38" />
             </button>
             <div v-if="menuOpen" class="user-dropdown">
@@ -57,12 +50,12 @@
                 <div class="dropdown-name">{{ currentUser.nickname || currentUser.username }}</div>
                 <div class="dropdown-sub">@{{ currentUser.username }}</div>
               </div>
-              <router-link :to="`/channel/${currentUser.id}`" class="dropdown-item" @click="menuOpen = false">📺 我的频道</router-link>
-              <router-link :to="`/profile/${currentUser.id}`" class="dropdown-item" @click="menuOpen = false">👤 个人资料</router-link>
-              <router-link to="/favorites" class="dropdown-item" @click="menuOpen = false">⭐ 我的收藏</router-link>
-              <router-link to="/write" class="dropdown-item" @click="menuOpen = false">✍️ 写文章</router-link>
-              <router-link to="/publish-video" class="dropdown-item" @click="menuOpen = false">🎬 发布视频</router-link>
-              <router-link v-if="currentUser.role === 1" to="/admin/articles" class="dropdown-item" @click="menuOpen = false">🛠️ 管理后台</router-link>
+              <router-link :to="`/channel/${currentUser.id}`" class="dropdown-item" @click="menuOpen = false">我的频道</router-link>
+              <router-link :to="`/profile/${currentUser.id}`" class="dropdown-item" @click="menuOpen = false">个人资料</router-link>
+              <router-link to="/favorites" class="dropdown-item" @click="menuOpen = false">我的收藏</router-link>
+              <router-link to="/write" class="dropdown-item" @click="menuOpen = false">写文章</router-link>
+              <router-link to="/publish-video" class="dropdown-item" @click="menuOpen = false">发布视频</router-link>
+              <router-link v-if="currentUser.role === 1" to="/admin/articles" class="dropdown-item" @click="menuOpen = false">管理后台</router-link>
               <button class="dropdown-item danger" @click="logout">退出登录</button>
             </div>
           </div>
@@ -81,6 +74,7 @@ import { logout as logoutApi } from '../api/user'
 import { getCurrentUser } from '../utils/index.ts'
 import UserAvatar from './UserAvatar.vue'
 import { toggleViewMode } from '../utils/device.ts'
+import { darkMode, toggleDarkMode } from '../utils/theme.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -170,251 +164,97 @@ const logout = async () => {
 
 <style scoped>
 .header {
-  position: sticky;
-  top: 0;
-  z-index: 900;
-  background: var(--md-glass);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 65%, transparent);
+  position: sticky; top: 0; z-index: 900;
+  background: var(--v3-glass);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border-bottom: 1px solid var(--v3-line);
 }
-
 .header-content {
-  max-width: var(--md-content-max);
-  margin: 0 auto;
-  padding: 8px 20px;
-  display: flex;
-  align-items: center;
-  gap: 20px;
+  max-width: var(--md-content-max); margin: 0 auto; padding: 10px 20px;
+  display: flex; align-items: center; gap: 14px;
 }
-
-.logo a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--md-on-surface);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  min-height: var(--md-touch);
-  text-decoration: none;
-  white-space: nowrap;
-}
+.logo { display: flex; align-items: center; gap: 10px; color: var(--v3-ink); text-decoration: none; white-space: nowrap; min-height: 44px; }
 .logo-mark {
-  width: var(--md-touch);
-  height: var(--md-touch);
-  border-radius: var(--md-radius-md);
-  background: linear-gradient(140deg, var(--md-primary-container), var(--md-tertiary-container));
-  box-shadow: var(--md-shadow-1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 19px;
+  width: 38px; height: 38px; border-radius: 12px; flex: none;
+  background: var(--v3-accent); color: #111110;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 19px; font-weight: 900;
 }
-
+.logo-text { font-size: 19px; font-weight: 900; letter-spacing: -0.02em; }
+.logo-serif { font-size: 14px; color: var(--v3-muted); }
 .nav {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 2px;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px;
+  overflow-x: auto; scrollbar-width: none; padding: 3px;
+  background: color-mix(in srgb, var(--v3-card) 72%, transparent);
+  border: 1px solid var(--v3-line); border-radius: 999px;
 }
 .nav::-webkit-scrollbar { display: none; }
-
 .nav-item {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--md-touch);
-  color: var(--md-on-surface-variant);
-  text-decoration: none;
-  font-size: 15px;
-  padding: 8px 18px;
-  border-radius: var(--md-radius-full);
+  flex: none; display: inline-flex; align-items: center; min-height: 38px;
+  color: var(--v3-muted); text-decoration: none; font-size: 14px; font-weight: 600;
+  padding: 7px 16px; border-radius: 999px; white-space: nowrap;
   transition: background-color var(--md-motion-fast), color var(--md-motion-fast), transform var(--md-motion-fast);
-  white-space: nowrap;
 }
-.nav-item:hover {
-  background: var(--md-state-hover-neutral);
-  color: var(--md-on-surface);
+.nav-item:hover { color: var(--v3-ink); }
+.nav-item:active { transform: scale(0.96); }
+.nav-item.active { background: var(--v3-ink); color: var(--v3-bg); font-weight: 800; }
+html.dark .nav-item.active { background: var(--v3-accent); color: #111110; }
+.nav-category { font-size: 13px; padding: 7px 12px; }
+.nav-divider { flex: none; width: 1px; height: 18px; background: var(--v3-line); margin: 0 4px; }
+.icon-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 40px; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--v3-line); background: var(--v3-card); color: var(--v3-ink);
+  font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  transition: border-color var(--md-motion-fast), transform var(--md-motion-fast);
 }
-.nav-item:active { transform: scale(0.96); background: var(--md-state-press); }
-.nav-item.active {
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-  font-weight: 700;
-  box-shadow: var(--md-shadow-1);
-}
-.nav-category {
-  font-size: 14px;
-  padding: 8px 13px;
-}
-.nav-divider {
-  flex: none;
-  width: 1px;
-  height: 20px;
-  background: var(--md-outline-variant);
-  margin: 0 6px;
-}
-
-.palette-btn { flex: none; gap: 8px; }
-.view-switch-btn { flex: none; gap: 6px; }
-.palette-kbd { font-size: 11px; opacity: 0.75; }
-@media (max-width: 768px) {
-  .palette-btn-text, .palette-kbd { display: none; }
-  .palette-btn { padding: 7px 12px; }
-}
-.user-actions {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
+.icon-pill:hover { border-color: var(--v3-ink); }
+.icon-pill:active { transform: scale(0.96); }
+.icon-pill kbd { font-family: var(--md-font-mono); font-size: 10px; letter-spacing: 0.06em; color: var(--v3-muted); border: 1px solid var(--v3-line); border-radius: 6px; padding: 1px 6px; }
+.user-actions { flex: none; display: flex; align-items: center; gap: 8px; }
 .action-link {
-  color: var(--md-primary);
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--md-touch);
-  padding: 8px 14px;
-  border-radius: var(--md-radius-full);
-  white-space: nowrap;
-  transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
+  color: var(--v3-ink); text-decoration: none; font-size: 14px; font-weight: 700;
+  display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px;
+  border-radius: 999px; white-space: nowrap;
 }
-.action-link:hover {
-  background: var(--md-state-hover);
-}
-.action-link:active { transform: scale(0.96); }
-
-.bell-link {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  transition: background 0.2s;
-}
-.bell-link:hover {
-  background: var(--md-state-hover-neutral);
-}
-.bell-link:active { background: var(--md-state-press); }
-.bell-icon {
-  font-size: 19px;
-}
+.action-link:hover { background: var(--v3-accent-soft); }
+.bell-link { position: relative; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.bell-link:hover { background: var(--md-state-hover-neutral); }
+.bell-icon { font-size: 18px; }
 .bell-badge {
-  position: absolute;
-  top: 5px;
-  right: 3px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--md-error);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: absolute; top: 3px; right: 1px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: var(--md-error); color: #fff;
+  font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
 }
-html.dark .bell-badge {
-  color: #601410;
-}
-
-.user-menu {
-  position: relative;
-}
-.avatar-btn {
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--md-touch);
-  height: var(--md-touch);
-  transition: background-color var(--md-motion-fast), transform var(--md-motion-fast);
-}
+html.dark .bell-badge { color: #2a0a08; }
+.user-menu { position: relative; }
+.avatar-btn { border: none; background: transparent; cursor: pointer; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
 .avatar-btn:hover { background: var(--md-state-hover-neutral); }
-.avatar-btn:active { transform: scale(0.94); }
 .user-dropdown {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: 210px;
-  background: var(--md-surface-container-lowest);
-  border: 1px solid var(--md-outline-variant);
-  border-radius: var(--md-radius-xl);
-  box-shadow: var(--md-shadow-3);
-  padding: 8px;
+  position: absolute; top: calc(100% + 10px); right: 0; width: 214px;
+  background: var(--v3-card); border: 1px solid var(--v3-line); border-radius: 20px;
+  box-shadow: var(--md-shadow-3); padding: 8px; z-index: 950;
   animation: card-in var(--md-motion) var(--md-ease-out) both;
-  z-index: 950;
 }
-.dropdown-head {
-  padding: 8px 12px 10px;
-  border-bottom: 1px solid var(--md-outline-variant);
-  margin-bottom: 6px;
-}
-.dropdown-name {
-  font-weight: 700;
-  color: var(--md-on-surface);
-  font-size: 15px;
-}
-.dropdown-sub {
-  font-size: 12px;
-  color: var(--md-on-surface-variant);
-}
+.dropdown-head { padding: 8px 12px 10px; border-bottom: 1px solid var(--v3-line); margin-bottom: 6px; }
+.dropdown-name { font-weight: 800; color: var(--v3-ink); font-size: 15px; }
+.dropdown-sub { font-size: 12px; color: var(--v3-muted); font-family: var(--md-font-mono); }
 .dropdown-item {
-  width: 100%;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  min-height: var(--md-touch);
-  padding: 9px 12px;
-  border: none;
-  background: transparent;
-  border-radius: var(--md-radius-md);
-  color: var(--md-on-surface);
-  text-decoration: none;
-  font-size: 14px;
-  cursor: pointer;
-  font-family: inherit;
+  width: 100%; text-align: left; display: flex; align-items: center; min-height: 44px;
+  padding: 9px 12px; border: none; background: transparent; border-radius: 12px;
+  color: var(--v3-ink); text-decoration: none; font-size: 14px; font-weight: 600;
+  cursor: pointer; font-family: inherit;
 }
-.dropdown-item:hover {
-  background: var(--md-state-hover-neutral);
-}
-.dropdown-item:active { background: var(--md-state-press); }
-.dropdown-item.danger {
-  color: var(--md-error);
-}
-
-@media (max-width: 900px) {
-  .hide-mobile { display: none; }
-}
+.dropdown-item:hover { background: var(--v3-soft); }
+.dropdown-item.danger { color: var(--md-error); }
+@media (max-width: 1180px) { .logo-serif, .view-switch-text { display: none; } }
+@media (max-width: 900px) { .hide-mobile { display: none; } }
 @media (max-width: 768px) {
-  .header-content {
-    padding: 8px 12px;
-    gap: 8px;
-  }
+  .header-content { padding: 8px 12px; gap: 8px; }
   .logo-text { display: none; }
-  .nav-item { padding: 7px 12px; font-size: 14px; }
-  .user-actions { gap: 6px; }
-  .user-actions .btn-primary.small,
-  .user-actions .btn-tonal.small { padding: 7px 14px; }
-}
-@media (max-width: 380px) {
-  .nav-item { padding: 7px 9px; font-size: 13px; }
-  .logo-mark { width: 36px; height: 36px; }
+  .palette-btn-text, .icon-pill kbd { display: none; }
+  .icon-pill { padding: 8px 12px; }
+  .nav-item { padding: 7px 12px; font-size: 13px; }
 }
 </style>

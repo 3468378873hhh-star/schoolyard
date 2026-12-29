@@ -10,6 +10,7 @@
 
 | 版本 | 日期 (Asia/Shanghai) | Commit | 主要变更 | 源码包 |
 |---|---|---|---|---|
+| v3.0.0 | 2026-12-29 | 待推送 | 主题改版「编辑式刊物 × 极简网格 × 胶囊 UI × 深浅双模」（柠檬绿强调、编辑式 Hero+跑马灯、精选/不对称网格/粘性胶囊筛选、玻璃顶栏与移动胶囊底栏、深浅双模全站统一、Element Plus 换肤、硬编码旧色清理；功能不变，本地部署逐页验收；后端构建改走 Google Maven 镜像+重试，修复 Central 429 部署失败；自托管视频 base64 分片构建还原） | campus-blog-v3.0.0.zip |
 | v2.9.1 | 2026-12-29 | [dbda56a](https://github.com/3468378873hhh-star/schoolyard/commit/dbda56a24f0946e1441706aacdee8586a15054b3) | AI 文字优化接入 DeepSeek 大模型（环境变量密钥、四风格提示词、严格 JSON；无密钥/失败自动降级本地引擎，面板显示来源；取代未单独推送的 v2.9.0） | campus-blog-v2.9.1.zip |
 | v2.9.0 | 2026-12-29 | 随 v2.9.1 一并推送 | AI 文字优化（文章/视频发布一键润色：四种风格、对比预览、应用/撤销/再优化一版；后端本地引擎 + 大模型接入点预留） | campus-blog-v2.9.0.zip |
 | v2.8.1 | 2026-12-29 | [f8bc40a](https://github.com/3468378873hhh-star/schoolyard/commit/f8bc40abf000d44914d13ceb8ce08ee534accafb) | 登录/注册修复（冷启动超时放宽+预热唤醒提示、移动注册表单溢出、输入去空格/自动填充、注册即登录、移动底栏登录态即时刷新、退出清 Cookie） | campus-blog-v2.8.1.zip |

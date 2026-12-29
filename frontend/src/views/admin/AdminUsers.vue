@@ -68,22 +68,27 @@ const loadUsers = async () => {
 }
 
 .role-admin {
-  color: #667eea;
+  color: var(--v3-ink);
   font-weight: bold;
 }
 
 .role-user {
-  color: #48bb78;
+  color: var(--md-success);
   font-weight: bold;
 }
 
 .status-active {
-  color: #48bb78;
+  color: var(--md-success);
   font-weight: bold;
 }
 
 .status-disabled {
-  color: #e53e3e;
+  color: #d92d20;
   font-weight: bold;
 }
+
+/* v3.0.0 后台统一 */
+button { border-radius: 999px !important; font-family: inherit; }
+input, select, textarea { border-radius: 12px !important; background: var(--v3-card); color: var(--v3-ink); }
+
 </style>

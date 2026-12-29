@@ -223,7 +223,13 @@ const playerStyle = computed(() =>
 )
 // mp4/webm 直链（parseUrl 统一记为 mp4）经后端代理播放，解决源站国内无法直连
 const isDirectVideo = computed(() => ['mp4', 'webm'].includes(video.value?.sourceType))
-const streamUrl = computed(() => (video.value ? `/api/video/stream/${video.value.id}` : ''))
+// 本站自托管视频（v3.0.0，url 为 /videos/*.mp4 相对路径）同源直连播放，
+// 不经后端流代理；外站 mp4 直链仍走后端代理解决国内直连问题
+const streamUrl = computed(() => {
+  if (!video.value) return ''
+  const url = String(video.value.url || '')
+  return url.startsWith('/') ? url : `/api/video/stream/${video.value.id}`
+})
 const commentTree = computed(() => buildCommentTree(comments.value))
 
 const loadVideo = async (id) => {
@@ -663,4 +669,7 @@ button.fallback-link {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   }
 }
+
+/* v3.0.0 */ .video-title { font-weight: 900; letter-spacing: -0.02em; }
+
 </style>

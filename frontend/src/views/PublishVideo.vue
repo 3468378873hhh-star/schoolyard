@@ -316,4 +316,7 @@ html.dark .source-tip.ok {
     padding: 20px;
   }
 }
+
+/* v3.0.0 */ input, textarea, select { border-color: var(--v3-line); }
+
 </style>

@@ -325,6 +325,9 @@ onMounted(() => {
   font-weight: 700;
   vertical-align: middle;
 }
-html.dark .tab-badge { color: #601410; }
+html.dark .tab-badge { color: #2a0a08; }
 .notification-item:active { transform: scale(0.99); }
+
+/* v3.0.0 */ .notification-item { border-color: var(--v3-line); }
+
 </style>

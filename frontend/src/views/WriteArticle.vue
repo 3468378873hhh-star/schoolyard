@@ -789,7 +789,7 @@ onUnmounted(() => {
   border-radius: var(--md-radius-full);
   padding: 8px 14px;
   min-height: 40px;
-  background: rgba(20, 16, 40, 0.62);
+  background: rgba(10, 10, 10, 0.62);
   color: #fff;
   font-size: 13px;
   font-weight: 600;
@@ -870,4 +870,8 @@ onUnmounted(() => {
     flex-direction: column;
   }
 }
+
+/* v3.0.0 */ .write-page, .editor-page { color: var(--v3-ink); }
+input, textarea, select { border-color: var(--v3-line); }
+
 </style>

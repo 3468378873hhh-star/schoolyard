@@ -226,7 +226,7 @@ const close = () => {
   position: fixed;
   inset: 0;
   z-index: 1200;
-  background: rgba(18, 14, 36, 0.52);
+  background: rgba(10, 10, 10, 0.52);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
