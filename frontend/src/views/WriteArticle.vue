@@ -39,6 +39,21 @@
     </section>
 
     <form class="write-card md-card" @submit.prevent="handlePublish">
+      <div class="polish-bar">
+        <button type="button" class="btn-tonal polish-btn" @click="polishOpen = true">
+          ✨ AI 优化文字
+        </button>
+        <button
+          v-if="polishBackup"
+          type="button"
+          class="btn-tonal polish-btn"
+          @click="undoPolish"
+        >
+          ↩️ 撤销优化
+        </button>
+        <span class="polish-tip">标题、摘要、正文一键润色，可预览对比再应用</span>
+      </div>
+
       <div class="form-item">
         <input
           v-model="form.title"
@@ -140,6 +155,12 @@
         </button>
       </div>
     </form>
+
+    <TextPolishPanel
+      v-model:open="polishOpen"
+      :fields="polishFields"
+      @apply="applyPolish"
+    />
   </div>
 </template>
 
@@ -148,6 +169,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 // ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import { getCategories } from '../api/category'
+import TextPolishPanel from '../components/TextPolishPanel.vue'
 import { createArticle, uploadImage } from '../api/article'
 import { getCurrentUser, formatTime, debounce, escapeHtml, sanitizeHtml, resolveMediaUrl } from '../utils'
 
@@ -170,6 +192,34 @@ const coverProgress = ref(0)
 const coverError = ref('')
 const lastCoverFile = ref(null)
 const published = ref(false)
+const polishOpen = ref(false)
+const polishBackup = ref(null)
+
+const polishFields = computed(() => [
+  { key: 'title', label: '文章标题', value: form.title },
+  { key: 'summary', label: '摘要', value: form.summary },
+  { key: 'content', label: '正文', value: form.content }
+])
+
+const applyPolish = (applied) => {
+  polishBackup.value = {
+    title: form.title,
+    summary: form.summary,
+    content: form.content
+  }
+  if (applied.title) form.title = applied.title.slice(0, 120)
+  if (applied.summary) form.summary = applied.summary.slice(0, 300)
+  if (applied.content) form.content = applied.content
+}
+
+const undoPolish = () => {
+  if (!polishBackup.value) return
+  form.title = polishBackup.value.title
+  form.summary = polishBackup.value.summary
+  form.content = polishBackup.value.content
+  polishBackup.value = null
+  ElMessage.success('已恢复优化前的原文')
+}
 
 const form = reactive({
   title: '',
@@ -601,6 +651,20 @@ onUnmounted(() => {
 }
 .write-card {
   padding: 30px;
+}
+.polish-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.polish-btn {
+  min-height: 42px;
+}
+.polish-tip {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
 }
 .form-item {
   margin-bottom: 20px;

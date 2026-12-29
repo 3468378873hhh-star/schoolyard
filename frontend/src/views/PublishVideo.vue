@@ -54,6 +54,21 @@
         <el-switch v-model="form.isShort" />
       </div>
 
+      <div class="polish-bar">
+        <button type="button" class="btn-tonal polish-btn" @click="polishOpen = true">
+          ✨ AI 优化文字
+        </button>
+        <button
+          v-if="polishBackup"
+          type="button"
+          class="btn-tonal polish-btn"
+          @click="undoPolish"
+        >
+          ↩️ 撤销优化
+        </button>
+        <span class="polish-tip">标题与简介一键润色，可预览对比再应用</span>
+      </div>
+
       <p v-if="errorMessage" class="error-tip">{{ errorMessage }}</p>
 
       <div class="form-actions">
@@ -63,6 +78,12 @@
         </button>
       </div>
     </form>
+
+    <TextPolishPanel
+      v-model:open="polishOpen"
+      :fields="polishFields"
+      @apply="applyPolish"
+    />
   </div>
 </template>
 
@@ -72,6 +93,7 @@ import { useRouter } from 'vue-router'
 // ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import { getCategories } from '../api/category'
 import { publishVideo } from '../api/social'
+import TextPolishPanel from '../components/TextPolishPanel.vue'
 import { getCurrentUser, detectVideoSource } from '../utils'
 
 const router = useRouter()
@@ -90,6 +112,28 @@ const form = reactive({
 })
 
 const sourceInfo = computed(() => detectVideoSource(form.url))
+const polishOpen = ref(false)
+const polishBackup = ref(null)
+
+// 视频简介复用优化接口的 summary 字段
+const polishFields = computed(() => [
+  { key: 'title', label: '视频标题', value: form.title },
+  { key: 'summary', label: '视频简介', value: form.description }
+])
+
+const applyPolish = (applied) => {
+  polishBackup.value = { title: form.title, description: form.description }
+  if (applied.title) form.title = applied.title.slice(0, 100)
+  if (applied.summary) form.description = applied.summary
+}
+
+const undoPolish = () => {
+  if (!polishBackup.value) return
+  form.title = polishBackup.value.title
+  form.description = polishBackup.value.description
+  polishBackup.value = null
+  ElMessage.success('已恢复优化前的原文')
+}
 
 onMounted(() => {
   if (!getCurrentUser()) {
@@ -249,6 +293,20 @@ html.dark .source-tip.ok {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+.polish-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.polish-btn {
+  min-height: 42px;
+}
+.polish-tip {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
 }
 @media (max-width: 640px) {
   .form-row {

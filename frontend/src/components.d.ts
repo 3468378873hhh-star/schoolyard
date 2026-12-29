@@ -23,6 +23,7 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SearchBox: typeof import('./components/SearchBox.vue')['default']
+    TextPolishPanel: typeof import('./components/TextPolishPanel.vue')['default']
     UserAvatar: typeof import('./components/UserAvatar.vue')['default']
     VideoCard: typeof import('./components/VideoCard.vue')['default']
   }

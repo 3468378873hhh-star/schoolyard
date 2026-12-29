@@ -6,12 +6,16 @@ import com.example.campusblog.service.ArticleService;
 import com.example.campusblog.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import com.example.campusblog.service.SmartService;
+import com.example.campusblog.service.TextPolishProvider;
 import com.example.campusblog.util.LocalCache;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.example.campusblog.util.Responses;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,16 +38,19 @@ public class SmartController {
     private final JdbcTemplate jdbcTemplate;
     private final LocalCache localCache;
     private final AuthService authService;
+    private final TextPolishProvider textPolishProvider;
 
     public SmartController(ArticleMapper articleMapper, ArticleService articleService,
                            SmartService smartService, JdbcTemplate jdbcTemplate,
-                           LocalCache localCache, AuthService authService) {
+                           LocalCache localCache, AuthService authService,
+                           TextPolishProvider textPolishProvider) {
         this.articleMapper = articleMapper;
         this.articleService = articleService;
         this.smartService = smartService;
         this.jdbcTemplate = jdbcTemplate;
         this.localCache = localCache;
         this.authService = authService;
+        this.textPolishProvider = textPolishProvider;
     }
 
     @GetMapping("/api/smart/article/{id}/summary")
@@ -155,5 +162,54 @@ public class SmartController {
             data.add(item);
         }
         return data;
+    }
+
+    /**
+     * AI 文字优化（v2.9.0）：文章/视频发布前优化标题、摘要/简介与正文。
+     * DeepSeek 大模型处理（密钥走环境变量），无密钥/失败自动降级本地引擎；
+     * 响应 provider 字段区分来源（deepseek/local）。
+     * 需登录；限流复用 RateLimitFilter 的 write 分组（默认 30 次/分钟/IP）。
+     * 请求体：{title, summary, content, style: elegant|concise|lively|formal, variant}
+     */
+    @PostMapping("/api/smart/text-polish")
+    public ResponseEntity<Map<String, Object>> textPolish(
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request) {
+        if (authService.currentUserId(request) == null) {
+            return Responses.fail(HttpStatus.UNAUTHORIZED, "请先登录后再使用 AI 文字优化");
+        }
+        if (body == null) {
+            return Responses.fail(HttpStatus.BAD_REQUEST, "请提供要优化的文字");
+        }
+        String title = Responses.stringValue(body, "title");
+        String summary = Responses.stringValue(body, "summary");
+        String content = Responses.stringValue(body, "content");
+        int total = lengthOf(title) + lengthOf(summary) + lengthOf(content);
+        if (total == 0) {
+            return Responses.fail(HttpStatus.BAD_REQUEST, "内容为空，先写点什么再优化吧");
+        }
+        if (total > 60_000) {
+            return Responses.fail(HttpStatus.BAD_REQUEST, "文字太长，请分段优化（单次不超过 60000 字）");
+        }
+        TextPolishProvider.Style style =
+                TextPolishProvider.Style.from(Responses.stringValue(body, "style"));
+        Long variantRaw = Responses.longValue(body, "variant");
+        int variant = variantRaw == null ? 0 : (int) Math.max(0, Math.min(variantRaw, 99));
+        TextPolishProvider.Result result = textPolishProvider.polish(
+                new TextPolishProvider.Request(title, summary, content, style, variant));
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("title", result.title());
+        data.put("summary", result.summary());
+        data.put("content", result.content());
+        data.put("style", style.key());
+        data.put("variant", variant);
+        data.put("changes", result.changes());
+        data.put("suggestions", result.suggestions());
+        data.put("provider", result.provider());
+        return Responses.ok(data);
+    }
+
+    private static int lengthOf(String s) {
+        return s == null ? 0 : s.trim().length();
     }
 }

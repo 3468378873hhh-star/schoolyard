@@ -10,6 +10,8 @@
 
 | 版本 | 日期 (Asia/Shanghai) | Commit | 主要变更 | 源码包 |
 |---|---|---|---|---|
+| v2.9.1 | 2026-12-29 | 待推送 | AI 文字优化接入 DeepSeek 大模型（环境变量密钥、四风格提示词、严格 JSON；无密钥/失败自动降级本地引擎，面板显示来源；取代未单独推送的 v2.9.0） | campus-blog-v2.9.1.zip |
+| v2.9.0 | 2026-12-29 | 待推送 | AI 文字优化（文章/视频发布一键润色：四种风格、对比预览、应用/撤销/再优化一版；后端本地引擎 + 大模型接入点预留） | campus-blog-v2.9.0.zip |
 | v2.8.1 | 2026-12-29 | [f8bc40a](https://github.com/3468378873hhh-star/schoolyard/commit/f8bc40abf000d44914d13ceb8ce08ee534accafb) | 登录/注册修复（冷启动超时放宽+预热唤醒提示、移动注册表单溢出、输入去空格/自动填充、注册即登录、移动底栏登录态即时刷新、退出清 Cookie） | campus-blog-v2.8.1.zip |
 | v2.8.0 | 2026-12-26 | [3633f90](https://github.com/3468378873hhh-star/schoolyard/commit/3633f90a440cf0ad5e6ab0e215264ede4540c5e1) | PC/移动双端分离（同域名双布局：设备判定+手动切换记偏好、移动独立顶栏/底栏、单列信息流与底部 sheet、按端懒加载） | campus-blog-v2.8.0.zip |
 | v2.7.1 | 2026-12-26 | [bca30ac](https://github.com/3468378873hhh-star/schoolyard/commit/bca30acdded2bdecb1d7f3630fb7ed41ade76324) | 验收修复（未知路径 404 兜底页 + /moments 别名跳 /feed；首页标签统计改真实标签数） | campus-blog-v2.7.1.zip |

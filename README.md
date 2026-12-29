@@ -1,4 +1,4 @@
-# 校园博客系统 v2.8.1
+# 校园博客系统 v2.9.1
 
 > 📜 版本时间轴：每一版源码与对应 commit 见 [docs/VERSIONS.md](docs/VERSIONS.md)，
 > 提交历史：https://github.com/3468378873hhh-star/schoolyard/commits/main
@@ -6,6 +6,37 @@
 ## 项目简介
 
 校园博客系统是一个功能完善的校园内容分享平台，采用前后端分离架构，使用 Vue 3 + Spring Boot 开发。
+
+## v2.9.1 DeepSeek 大模型接入版
+
+AI 文字优化直接接入 DeepSeek 大模型（用户 2026-12-29 决定），取代 v2.9.0
+的纯本地实现（本地引擎保留为自动降级）：
+
+- 配置全部走环境变量，密钥不写进代码/仓库：
+  - `DEEPSEEK_API_KEY`：必填才启用大模型（在 DeepSeek 开放平台创建）；
+  - `DEEPSEEK_MODEL`：可选，默认 `deepseek-chat`；
+  - `DEEPSEEK_BASE_URL`：可选，默认 `https://api.deepseek.com`。
+- Render 部署时添加密钥：打开 Render 后台 → campus-blog-api 服务 →
+  Environment → Add Environment Variable → Key 填 `DEEPSEEK_API_KEY`、
+  Value 粘贴密钥 → Save Changes（会自动重新部署）。本地运行则在启动前
+  设置同名环境变量。
+- 无密钥 / 超时（60 秒）/ 限额限流 / 响应解析失败 / 文本超 20000 字时，
+  自动降级本地优化引擎，用户无感；优化面板小字显示来源
+  （「由 DeepSeek 大模型优化」或「由本地优化引擎处理」）。
+- 接口仍为 POST /api/smart/text-polish，需登录 + 限流防滥用；
+  四种风格提示词要求不改原意、不编造、保留 HTML 结构、严格 JSON 输出。
+
+## v2.9.0 AI 文字优化版
+
+文章发布与视频发布新增「AI 优化文字」：标题、摘要/简介、正文一键润色，
+让文字更优美。四种风格可选（优美文艺 / 简洁流畅 / 活泼生动 / 正式规范），
+优化前后对比预览，可应用、保留原文、再优化一版，应用后可撤销恢复原文；
+附优化说明与开头/结尾写作建议。移动端为底部抽屉面板。
+
+- 实现为后端本地智能优化引擎（标点规范化、口语清理、风格词库、长句拆分、
+  段落整理、标题润色），不调用外部服务，与现有本地算法 AI 一致；
+  代码层预留大模型接入点（TextPolishProvider 接口），将来接入只需替换实现。
+- 接口 POST /api/smart/text-polish，需登录，复用写接口限流防滥用。
 
 ## v2.8.1 登录/注册修复版
 
@@ -353,7 +384,7 @@ server: {
 
 ## 项目版本
 
-- **版本号**: v2.8.1
+- **版本号**: v2.9.1
 - **发布日期**: 2026-12-29
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)
 - **开发者**: 校园博客开发团队

@@ -38,6 +38,12 @@ services:
         sync: false
       - key: APP_S3_REGION
         sync: false
+      # DeepSeek 大模型文字优化（v2.9.1）：在 Render 后台填入密钥才启用，
+      # 未填时自动降级本地优化引擎。密钥不要写进本文件/仓库。
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: DEEPSEEK_MODEL
+        value: deepseek-chat
 
   # ---------- 前端：Vue 构建产物静态托管（免费，不休眠） ----------
   - type: web
