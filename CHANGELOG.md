@@ -1,5 +1,9 @@
 # 变更记录
 
+## v3.0.5（2026-12-30）
+
+后端部署修复第二轮：JVM 内存重配（堆256m+元空间144m+代码缓存32m+直接内存16m=448m，上限和低于 Render 免费档 512MB 并留余量，Xms64m 降启动峰值）；Docker 构建依赖拉取与 package 均走 Google 镜像重试 3 次，不再回退直连 Maven Central（429 限流嫌疑）；关 MyBatis 全量 SQL 日志；SQL 初始化模式可通过环境变量 APP_SQL_INIT_MODE 临时关闭做诊断。
+
 ## v3.0.4（2026-12-29）
 
 - 后端部署修复：新增 GET /api/health 健康检查（不查数据库，Render healthCheckPath 改为 /api/health，RateLimitFilter 放行），避免部署期探活打 /api/category 查库超时判失败回滚。

@@ -21,7 +21,8 @@ spring:
       validation-timeout: 3000
   sql:
     init:
-      mode: always
+      # v3.0.5：可用环境变量 APP_SQL_INIT_MODE=never 临时关掉种子脚本做部署诊断（默认 always）
+      mode: ${APP_SQL_INIT_MODE:always}
       continue-on-error: true
   servlet:
     multipart:
@@ -31,7 +32,8 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # v3.0.5：关全量SQL日志（StdOutImpl 每条SQL打日志，启动期seed大量语句拖慢启动并刷爆日志）
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
   global-config:
     db-config:
       id-type: auto

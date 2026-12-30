@@ -1,4 +1,4 @@
-# 校园博客系统 v3.0.4
+# 校园博客系统 v3.0.5
 
 > 📜 版本时间轴：每一版源码与对应 commit 见 [docs/VERSIONS.md](docs/VERSIONS.md)，
 > 提交历史：https://github.com/3468378873hhh-star/schoolyard/commits/main
@@ -406,7 +406,7 @@ server: {
 
 ## 项目版本
 
-- **版本号**: v3.0.4
+- **版本号**: v3.0.5
 - **发布日期**: 2026-12-29
 - 变更记录见 [CHANGELOG.md](CHANGELOG.md)
 - **开发者**: 校园博客开发团队

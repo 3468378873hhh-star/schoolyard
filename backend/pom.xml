@@ -13,7 +13,7 @@
 
     <groupId>com.example</groupId>
     <artifactId>campus-blog</artifactId>
-    <version>3.0.4</version>
+    <version>3.0.5</version>
     <name>campus-blog</name>
     <description>校园博客系统后端</description>
 
