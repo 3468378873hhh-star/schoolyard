@@ -31,7 +31,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 // ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
-import { login, warmUpBackend } from '../api/user'
+import { login, warmUpBackend, resetPassword } from '../api/user'
 
 const router = useRouter()
 const username = ref('')
@@ -62,6 +62,12 @@ const handleLogin = async () => {
     
     if (res.success) {
       localStorage.setItem('user', JSON.stringify(res.data))
+      // 默认密码强制改密（v3.1.0）：种子账号仍用默认密码时先弹窗改密再进入
+      if (res.mustChangePassword) {
+        const changed = await promptChangePassword(res.data.id)
+        if (changed) return
+        ElMessage.warning('你仍在使用默认密码，请尽快修改后再公开使用')
+      }
       if (res.data.role === 1) {
         router.push('/admin/articles')
       } else {
@@ -77,6 +83,34 @@ const handleLogin = async () => {
     window.clearTimeout(slowTimer)
     loggingIn.value = false
     slowHint.value = false
+  }
+}
+
+const promptChangePassword = async (userId) => {
+  try {
+    const { value } = await ElMessageBox.prompt(
+      '检测到你仍在使用默认密码，公开上线前必须修改。请输入新密码（至少 6 位）：',
+      '修改默认密码',
+      {
+        confirmButtonText: '修改密码',
+        cancelButtonText: '稍后再说',
+        inputType: 'password',
+        inputValidator: (v) => (v && v.length >= 6 && v !== '123456') || '新密码至少 6 位且不能是默认密码'
+      })
+    const res = await resetPassword(userId, {
+      password: value,
+      currentPassword: password.value
+    })
+    if (res.success) {
+      ElMessage.success('密码已修改，请用新密码重新登录')
+      localStorage.removeItem('user')
+      password.value = ''
+      return true
+    }
+    ElMessage.error(res.message || '改密失败')
+    return false
+  } catch {
+    return false
   }
 }
 

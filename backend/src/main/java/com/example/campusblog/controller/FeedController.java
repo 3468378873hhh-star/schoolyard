@@ -59,6 +59,8 @@ public class FeedController {
             HttpServletRequest request) {
         // 关注流按登录用户生成（v2.6.0）；未登录返回发现流，忽略参数 userId
         userId = authService.currentUserId(request);
+        page = Math.max(1, Math.min(page, 10000));
+        size = Math.max(1, Math.min(size, 50));
         List<Long> followedIds = userId == null ? List.of()
                 : jdbcTemplate.queryForList("SELECT follow_id FROM follows WHERE user_id = ?",
                         Long.class, userId);

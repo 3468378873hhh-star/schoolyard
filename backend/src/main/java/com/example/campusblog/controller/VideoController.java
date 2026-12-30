@@ -102,6 +102,9 @@ public class VideoController {
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "12") long size,
             HttpServletRequest request) {
+        page = Math.max(1, Math.min(page, 10000));
+        size = Math.max(1, Math.min(size, 50));
+        final long fp = page, fs = size;
         // 点赞/收藏状态只按登录用户填充（v2.6.0），忽略参数 userId
         final Long effectiveUserId = authService.currentUserId(request);
         // 本地缓存 60s（v2.2.0）：仅「热门第一页 + 无 userId 个性化 + 无关键词/标签/作者过滤」
@@ -117,7 +120,7 @@ public class VideoController {
                     + Boolean.TRUE.equals(shortOnly) + "&page=" + page + "&size=" + size;
             Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_VIDEO_HOT, key, 60,
                     new TypeReference<Map<String, Object>>() {
-                    }, () -> doList(categoryId, tag, keyword, shortOnly, sort, authorId, effectiveUserId, page, size));
+                    }, () -> doList(categoryId, tag, keyword, shortOnly, sort, authorId, effectiveUserId, fp, fs));
             return ResponseEntity.ok(cached);
         }
         return ResponseEntity.ok(
@@ -292,6 +295,55 @@ public class VideoController {
                 video.getTitle(), "video", video.getId());
         behaviorService.record(authorId, "publish", "video", video.getId());
         return Responses.ok("发布成功", video);
+    }
+
+    /**
+     * 删除视频（v3.1.0）：作者本人或管理员可删；关联评论/点赞/收藏/标签/
+     * 通知一并清理，本站上传的本地文件同步删除。此前无删除接口，
+     * 测试视频只能改库清理。
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id,
+                                                      HttpServletRequest request) {
+        User current = authService.currentUser(request);
+        if (current == null) {
+            return Responses.fail("请先登录后再删除视频");
+        }
+        Video video = videoMapper.selectById(id);
+        if (video == null) {
+            return Responses.fail("视频不存在");
+        }
+        if (!authService.isOwnerOrAdmin(current, video.getAuthorId())) {
+            return Responses.fail("无权限：只能删除自己的视频");
+        }
+        for (String sql : new String[]{
+                "DELETE FROM video_comments WHERE video_id = ?",
+                "DELETE FROM video_likes WHERE video_id = ?",
+                "DELETE FROM video_favorites WHERE video_id = ?",
+                "DELETE FROM video_tags WHERE video_id = ?",
+                "DELETE FROM notifications WHERE target_type = 'video' AND target_id = ?"}) {
+            try {
+                jdbcTemplate.update(sql, id);
+            } catch (Exception ignored) {
+            }
+        }
+        videoMapper.deleteById(id);
+        // 本站上传文件同步删除（路径穿越防护：只删 uploads 目录内文件）
+        String url = video.getUrl();
+        if (url != null && url.startsWith("/uploads/")) {
+            try {
+                java.nio.file.Path base = java.nio.file.Paths.get("./uploads")
+                        .toAbsolutePath().normalize();
+                java.nio.file.Path file = base.resolve(url.substring("/uploads/".length()))
+                        .normalize();
+                if (file.startsWith(base)) {
+                    java.nio.file.Files.deleteIfExists(file);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        invalidateVideoCaches();
+        return Responses.ok("删除成功", Map.of("id", id));
     }
 
     @PostMapping("/{id}/like")

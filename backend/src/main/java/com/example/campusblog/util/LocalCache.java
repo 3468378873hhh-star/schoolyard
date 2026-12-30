@@ -39,6 +39,8 @@ public class LocalCache {
 
     // 命名空间常量（失效时按这些名字整组清理）
     public static final String NS_ARTICLE_HOT = "article-hot";
+    /** 文章列表公共结果（v3.1.0 性能：列表 30s 缓存，写操作失效） */
+    public static final String NS_ARTICLE_LIST = "article-list";
     public static final String NS_CATEGORY = "category";
     public static final String NS_TAG = "tag";
     public static final String NS_TAG_CLOUD = "tag-cloud";

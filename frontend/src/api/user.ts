@@ -34,6 +34,17 @@ export const getUserById = (id: Id) => {
   return request.get(`/user/${id}`)
 }
 
+/** 管理员用户列表（v3.1.0：后台用户管理改真实接口，不再硬编码 2 人） */
+export const getUsers = () => request.get('/user')
+
+/** 管理员启用/禁用用户（v3.1.0） */
+export const setUserStatus = (id: Id, status: number) =>
+  request.put(`/user/${id}/status`, { status })
+
+/** 修改密码（本人凭原密码 / 管理员重置，v3.1.0 默认密码改密弹窗用） */
+export const resetPassword = (id: Id, data: Payload) =>
+  request.post(`/user/reset-password/${id}`, data)
+
 export const register = (data: Payload) => {
   return request.post('/user/register', data, { timeout: AUTH_TIMEOUT })
 }

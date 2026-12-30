@@ -89,6 +89,9 @@
               <button class="action-btn" @click="handleShare">
                 🔗 分享<span v-if="shareCount"> · {{ formatCount(shareCount) }}</span>
               </button>
+              <button v-if="canDelete" class="action-btn danger" @click="handleDelete">
+                🗑️ 删除
+              </button>
             </div>
           </div>
         </div>
@@ -181,6 +184,7 @@ import {
   likeVideo,
   favoriteVideo,
   shareVideo,
+  deleteVideo,
   getVideoComments,
   createVideoComment,
   followUser,
@@ -214,6 +218,21 @@ const mediaDuration = ref(null)
 
 const isShort = computed(() => video.value && (video.value.isShort === 1 || video.value.isShort === true))
 const isOwnVideo = computed(() => currentUser.value && video.value && currentUser.value.id === video.value.authorId)
+const canDelete = computed(() => isOwnVideo.value || currentUser.value?.role === 1)
+
+const handleDelete = async () => {
+  try {
+    await ElMessageBox.confirm('确定删除这个视频吗？评论、点赞等关联数据会一并删除，不可恢复。',
+      '删除视频', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })
+  } catch { return }
+  const res = await deleteVideo(video.value.id)
+  if (res.success) {
+    ElMessage.success('视频已删除')
+    router.push('/videos')
+  } else {
+    ElMessage.error(res.message || '删除失败')
+  }
+}
 const durationText = computed(
   () => formatDuration(video.value?.duration) || formatDuration(mediaDuration.value)
 )

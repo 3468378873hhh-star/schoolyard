@@ -135,7 +135,7 @@
           </div>
         </div>
 
-        <div v-else-if="!current.items.length" class="empty-state">
+        <div v-else-if="!selectedCategory && !current.items.length" class="empty-state">
           <div class="empty-state-icon">{{ emptyState.icon }}</div>
           <div class="empty-state-title">{{ emptyState.title }}</div>
           <p class="empty-state-text">{{ emptyState.text }}</p>
@@ -232,7 +232,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 // ElMessage 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import SearchBox from '../components/SearchBox.vue'
@@ -278,11 +278,25 @@ const activeFlow = ref('recommend')
 // v3.0.0 分类胶囊筛选：在当前信息流内按分类过滤（视频无分类时仅「全部」可见），
 // 配合 TransitionGroup 做重排动效；分类页仍可从顶栏/移动分类进入
 const selectedCategory = ref(0)
+// v3.1.0：分类筛选改为按分类向后端取数（此前只在推荐子集内过滤，
+ // 如技术分享实际 7 篇只显示 1 篇）；选中分类时展示该分类文章列表
+const categoryItems = ref([])
+const categoryLoading = ref(false)
 const filteredItems = computed(() =>
-  selectedCategory.value
-    ? current.value.items.filter((item) => item.categoryId === selectedCategory.value)
-    : current.value.items
+  selectedCategory.value ? categoryItems.value : current.value.items
 )
+watch(selectedCategory, async (catId) => {
+  if (!catId) { categoryItems.value = []; return }
+  categoryLoading.value = true
+  try {
+    const res = await getArticles({ categoryId: catId, page: 1, size: 50 })
+    categoryItems.value = res.success ? res.data || [] : []
+  } catch {
+    categoryItems.value = []
+  } finally {
+    categoryLoading.value = false
+  }
+})
 const marqueeTags = computed(() => {
   const names = tagCloud.value.map((t) => t.name).filter(Boolean)
   return names.length ? names : categories.value.map((c) => c.name).filter(Boolean)

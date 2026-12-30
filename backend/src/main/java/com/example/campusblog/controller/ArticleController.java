@@ -47,9 +47,13 @@ public class ArticleController {
 
     /** 文章写操作后失效相关公共缓存 */
     private void invalidateArticleCaches() {
-        localCache.invalidate(LocalCache.NS_ARTICLE_HOT, LocalCache.NS_SEARCH,
-                LocalCache.NS_RECOMMEND, LocalCache.NS_SMART);
+        localCache.invalidate(LocalCache.NS_ARTICLE_HOT, LocalCache.NS_ARTICLE_LIST,
+                LocalCache.NS_SEARCH, LocalCache.NS_RECOMMEND, LocalCache.NS_SMART);
     }
+
+    /** 分页参数钳制（v3.1.0）：page>=1，size 1..50，防 size=10000 全量拉取 */
+    static long clampPage(long page) { return Math.max(1, Math.min(page, 10000)); }
+    static long clampSize(long size) { return Math.max(1, Math.min(size, 50)); }
 
     /** 入库前净化（v2.5.0 存储型 XSS）：正文白名单、标题/摘要纯文本、封面 URL 协议校验 */
     private void sanitizeArticle(Article article) {
@@ -76,10 +80,24 @@ public class ArticleController {
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) Boolean full) {
+        page = clampPage(page);
+        size = clampSize(size);
         // 列表默认不返回正文减负（v2.5.0）；后台编辑传 full=1 取正文
-        IPage<Article> result = Boolean.TRUE.equals(full)
-                ? articleService.pageArticlesFull(categoryId, page, size)
-                : articleService.pageArticles(categoryId, page, size);
+        if (Boolean.TRUE.equals(full)) {
+            return ResponseEntity.ok(pageBody(
+                    articleService.pageArticlesFull(categoryId, page, size)));
+        }
+        // 公共列表缓存 30s（v3.1.0 性能）：无个性化字段，写操作整命名空间失效；
+        // 此前每次列表 6 次远程 DB 往返（分页+计数+标签+收藏+字数+作者）约 2.5s
+        final long p = page, s = size;
+        Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_ARTICLE_LIST,
+                "cat=" + categoryId + "&page=" + p + "&size=" + s, 30,
+                new TypeReference<Map<String, Object>>() {
+                }, () -> pageBody(articleService.pageArticles(categoryId, p, s)));
+        return ResponseEntity.ok(cached);
+    }
+
+    private Map<String, Object> pageBody(IPage<Article> result) {
         Map<String, Object> body = new HashMap<>();
         body.put("success", true);
         body.put("data", result.getRecords());
@@ -87,7 +105,7 @@ public class ArticleController {
         body.put("page", result.getCurrent());
         body.put("size", result.getSize());
         body.put("pages", result.getPages());
-        return ResponseEntity.ok(body);
+        return body;
     }
 
     @GetMapping("/hot")
@@ -123,7 +141,7 @@ public class ArticleController {
         }
         boolean liked = socialService.toggle("article_likes", "article_id", userId, id);
         int likeCount = articleService.adjustLikeCount(id, liked ? 1 : -1);
-        localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+        localCache.invalidate(LocalCache.NS_ARTICLE_HOT, LocalCache.NS_ARTICLE_LIST);
         if (liked) {
             notificationService.notify(article.getAuthorId(), userId, "like",
                     "有人点赞了你的文章", article.getTitle(), "article", id);

@@ -70,6 +70,8 @@ public class NotificationController {
             }
         }
         wrapper.orderByDesc(Notification::getCreatedAt);
+        page = Math.max(1, Math.min(page, 10000));
+        size = Math.max(1, Math.min(size, 50));
         IPage<Notification> result = notificationMapper.selectPage(new Page<>(page, size), wrapper);
         fillActors(result.getRecords());
         fillCommentIds(result.getRecords());

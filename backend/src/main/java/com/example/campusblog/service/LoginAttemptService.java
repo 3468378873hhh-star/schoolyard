@@ -128,19 +128,8 @@ public class LoginAttemptService {
         return clientIp(request);
     }
 
-    /** 取真实 IP：与 RateLimitFilter 一致，X-Forwarded-For 第一个（Render 代理后） */
+    /** 取真实 IP：与 RateLimitFilter 一致，见 util.ClientIp（防 XFF 首段伪造） */
     public static String clientIp(HttpServletRequest request) {
-        if (request == null) {
-            return "unknown";
-        }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            String first = forwarded.split(",", 2)[0].trim();
-            if (!first.isEmpty() && first.length() <= 64) {
-                return first;
-            }
-        }
-        String remote = request.getRemoteAddr();
-        return remote == null ? "unknown" : remote;
+        return com.example.campusblog.util.ClientIp.of(request);
     }
 }

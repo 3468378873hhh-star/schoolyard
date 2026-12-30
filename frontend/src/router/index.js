@@ -86,10 +86,12 @@ const routes = [
     path: '/admin',
     name: 'Admin',
     component: () => import('../views/admin/Admin.vue'),
+    meta: { requiresAdmin: true },
     children: [
       {
         path: '',
-        redirect: 'articles'
+        // v3.1.0：相对 redirect 解析错误致 /admin 跳 404，改绝对路径
+        redirect: '/admin/articles'
       },
       {
         path: 'articles',
@@ -128,6 +130,17 @@ const router = createRouter({
     if (savedPosition) return savedPosition
     return { top: 0 }
   }
+})
+
+// 后台前端守卫（v3.1.0）：未登录跳登录、非管理员回首页；
+ // 后端接口鉴权仍是最终防线，此处避免未授权用户看到后台界面与数据
+router.beforeEach((to) => {
+  if (!to.matched.some((r) => r.meta.requiresAdmin)) return true
+  let user = null
+  try { user = JSON.parse(localStorage.getItem('user') || 'null') } catch { user = null }
+  if (!user) return { path: '/login', query: { redirect: to.fullPath } }
+  if (user.role !== 1) return { path: '/' }
+  return true
 })
 
 // 部署后旧 index.html 引用的懒加载 chunk 已失效时，首次点击会静默失败；

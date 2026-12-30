@@ -1,6 +1,7 @@
 package com.example.campusblog.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.campusblog.entity.Article;
 import com.example.campusblog.entity.Video;
 import com.example.campusblog.mapper.ArticleMapper;
@@ -92,6 +93,9 @@ public class SearchController {
             HttpServletRequest request) {
         // 个性化状态与搜索行为只认登录态（v2.6.0），忽略参数 userId 防伪造他人行为
         userId = authService.currentUserId(request);
+        page = Math.max(1, Math.min(page, 10000));
+        size = Math.max(1, Math.min(size, 50));
+        final int fp = page, fs = size;
         // 公共结果缓存 45s（v2.5.0）：无 userId 个性化时命中缓存，避免全量 BM25 重算；
         // 搜索日志/行为仍每次记录。文章/视频写操作会失效 NS_SEARCH。
         if (userId == null) {
@@ -100,7 +104,7 @@ public class SearchController {
                     + "&type=" + type + "&page=" + page + "&size=" + size;
             Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_SEARCH, key, 45,
                     new TypeReference<Map<String, Object>>() {
-                    }, () -> doSearch(keyword, categoryId, tagId, sort, type, null, page, size));
+                    }, () -> doSearch(keyword, categoryId, tagId, sort, type, null, fp, fs));
             recordSearch(keyword, null);
             return ResponseEntity.ok(cached);
         }
@@ -138,17 +142,21 @@ public class SearchController {
         List<Article> articles = new ArrayList<>();
         List<Video> videos = new ArrayList<>();
         if (!"video".equals(type)) {
-            LambdaQueryWrapper<Article> aw = new LambdaQueryWrapper<Article>()
-                    .eq(Article::getStatus, 1)
-                    .eq(categoryId != null, Article::getCategoryId, categoryId)
-                    .orderByDesc(Article::getViewCount).last("LIMIT 300");
+            // 只取打分/卡片所需列，正文截断 3000 字（v3.1.0 性能：此前全表全正文拉取）
+            QueryWrapper<Article> aw = new QueryWrapper<Article>()
+                    .select("id", "title", "summary", "LEFT(content, 3000) AS content",
+                            "category_id", "author_id", "cover_image", "view_count",
+                            "like_count", "comment_count", "status", "created_at", "updated_at")
+                    .eq("status", 1)
+                    .eq(categoryId != null, "category_id", categoryId)
+                    .orderByDesc("view_count").last("LIMIT 300");
             if (tagId != null) {
                 List<Long> ids = jdbcTemplate.queryForList(
                         "SELECT article_id FROM article_tags WHERE tag_id = ?", Long.class, tagId);
                 if (ids.isEmpty()) {
-                    aw.eq(Article::getId, -1L);
+                    aw.eq("id", -1L);
                 } else {
-                    aw.in(Article::getId, ids);
+                    aw.in("id", ids);
                 }
             }
             articles = articleMapper.selectList(aw);
@@ -450,6 +458,18 @@ public class SearchController {
         if (!queryTerms.isEmpty() && matchedTerms > 0) {
             double coverage = (double) matchedTerms / queryTerms.size();
             score *= 0.35 + 0.65 * coverage;
+        }
+        // 无关结果过滤（v3.1.0）：长查询只命中个别常见 2-gram（如「不存在的词组」
+        // 命中「的」「测试」）且无短语/拼音命中时判为不相关，避免无结果时返回无关文章
+        if (queryTerms.size() >= 4 && matchedTerms > 0
+                && (double) matchedTerms / queryTerms.size() < 0.34) {
+            boolean phraseHit = words.stream().anyMatch(w -> w.length() >= 2
+                    && doc.rawText().contains(w.toLowerCase()));
+            boolean pinyinHit = words.stream().anyMatch(w -> Pinyin.isPinyinQuery(w)
+                    && Pinyin.matchScore(w, doc.title()) > 0);
+            if (!phraseHit && !pinyinHit) {
+                return 0;
+            }
         }
         // 短语精确命中加分：标题 > 标签 > 原文
         for (String word : words) {

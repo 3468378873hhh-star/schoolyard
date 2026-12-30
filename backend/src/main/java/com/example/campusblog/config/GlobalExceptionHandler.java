@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.dao.DataAccessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
@@ -25,6 +29,30 @@ import java.util.Map;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /**
+     * 异常信息脱敏（v3.1.0）：业务异常的中文提示可回前端；含 SQL/MyBatis/表结构/
+     * 异常类名等内部细节的一律替换为友好提示，原文只进服务端日志。
+     */
+    public static String safeMessage(String message) {
+        if (message == null || message.isBlank()) {
+            return "操作失败，请稍后再试";
+        }
+        String lower = message.toLowerCase();
+        String[] internalMarkers = {"sql", "mybatis", "jdbc", "duplicate entry", "foreign key",
+                "exception", "constraint", "table", "column", "syntax", "mapper",
+                "preparedstatement", "connection", "at com.", "at java.", "org.springframework",
+                "org.apache", "com.mysql", "cannot be null", "data too long", "unknown column"};
+        for (String marker : internalMarkers) {
+            if (lower.contains(marker)) {
+                return "操作失败，请稍后再试";
+            }
+        }
+        return message.length() > 200 ? "操作失败，请稍后再试" : message;
+    }
+
 
     private ResponseEntity<Map<String, Object>> body(HttpStatus status, String message) {
         Map<String, Object> result = new HashMap<>();
@@ -82,20 +110,38 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgumentException(
             IllegalArgumentException e) {
-        return body(HttpStatus.BAD_REQUEST, e.getMessage());
+        return body(HttpStatus.BAD_REQUEST, safeMessage(e.getMessage()));
+    }
+
+    /** 上传缺 file 字段（v3.1.0）：此前落到未知异常返回 500，现明确 400 */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<Map<String, Object>> handleMissingPart(
+            MissingServletRequestPartException e) {
+        return body(HttpStatus.BAD_REQUEST, "缺少上传文件，请选择文件后再上传");
+    }
+
+    /** 数据库异常（v3.1.0）：SQL 原文只进日志，前端只见友好提示 */
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Map<String, Object>> handleDataAccess(DataAccessException e) {
+        log.error("数据库操作失败", e);
+        return body(HttpStatus.OK, "操作失败，请稍后再试");
     }
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException e) {
+        String safe = safeMessage(e.getMessage());
+        if (!safe.equals(e.getMessage())) {
+            log.error("业务异常（已脱敏返回前端）", e);
+        }
         Map<String, Object> result = new HashMap<>();
         result.put("success", false);
-        result.put("message", e.getMessage());
+        result.put("message", safe);
         return ResponseEntity.ok(result);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleException(Exception e) {
-        e.printStackTrace();
+        log.error("未知异常", e);
         return body(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
     }
 }

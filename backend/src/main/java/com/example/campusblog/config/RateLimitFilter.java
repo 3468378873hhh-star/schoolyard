@@ -34,9 +34,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>豁免：OPTIONS 预检、非 /api/ 路径（静态资源/上传文件）、健康检查 GET /api/category
  * （Render 探活 + 它本身有本地缓存，不打 DB）。
  *
- * <p>IP 取 X-Forwarded-For 第一个（Render 在代理后，remoteAddr 是代理 IP）；
- * 无该头时用 remoteAddr。注意：若后端被直连绕过代理，该头可伪造——
- * 当前部署只经 Render 代理暴露，风险可接受；将来直连暴露时应改走可信代理校验。
+ * <p>IP 解析见 util.ClientIp（v3.1.0）：优先 Cloudflare 写入的 True-Client-Ip/
+ * Cf-Connecting-Ip（边缘覆盖、不可伪造），其次 XFF 倒数第二段，杜绝伪造首段绕过。
  *
  * <p>内存防泄漏：桶对象仅两个数值字段；每 {@value #CLEANUP_EVERY} 次请求机会式清理
  * 闲置超 {@value #IDLE_EVICT_MILLIS}ms 且已回满的桶；桶总数硬上限
@@ -150,17 +149,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return "read";
     }
 
-    /** 取真实 IP：X-Forwarded-For 第一个（Render 代理后），无则 remoteAddr */
     private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            String first = forwarded.split(",", 2)[0].trim();
-            if (!first.isEmpty() && first.length() <= 64) {
-                return first;
-            }
-        }
-        String remote = request.getRemoteAddr();
-        return remote == null ? "unknown" : remote;
+        return com.example.campusblog.util.ClientIp.of(request);
     }
 
     /**

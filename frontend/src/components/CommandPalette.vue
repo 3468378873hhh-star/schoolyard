@@ -317,12 +317,14 @@ watch(() => props.open, async (isOpen) => {
     document.body.style.overflow = 'hidden'
     await nextTick()
     inputRef.value?.focus()
+    // v3.1.0：懒加载挂载时 watch 曾错过 open 变化，immediate + 延时重试确保聚焦
+    setTimeout(() => inputRef.value?.focus(), 60)
   } else {
     document.body.style.overflow = ''
     if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus()
     lastFocused = null
   }
-})
+}, { immediate: true })
 
 const onGlobalKey = (e) => {
   if (props.open && e.key === 'Escape') close()

@@ -29,6 +29,9 @@ export const getRelatedVideos = (id: Id, limit = 6) =>
 
 export const publishVideo = (data: Payload) => request.post('/video', data)
 
+/** 删除视频（作者/管理员，v3.1.0） */
+export const deleteVideo = (id: Id) => request.delete(`/video/${id}`)
+
 // v3.0.7 本地视频上传：拖拽/点击选择，进度回调，不设文件大小上限、上传不设超时
 export const uploadVideoFile = (
   file: File,

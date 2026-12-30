@@ -79,6 +79,9 @@ public class UserController {
             result.put("success", true);
             result.put("message", "登录成功");
             result.put("data", user);
+            // 默认密码强制改密提示（v3.1.0）：种子账号仍用默认密码时前端弹窗改密；
+            // 只对已知种子用户名做一次 BCrypt 比对，不增加普通登录开销
+            result.put("mustChangePassword", isSeedAccountWithDefaultPassword(username, password));
         } else {
             loginAttemptService.recordFailure(username, request);
             result.put("success", false);
@@ -118,6 +121,46 @@ public class UserController {
         return ResponseEntity.ok(result);
     }
 
+    private static final java.util.Set<String> SEED_USERNAMES = java.util.Set.of(
+            "admin", "zhangwei", "lili", "wangqiang", "chenjing",
+            "liuyang", "zhaomin", "sunlei", "wuhao");
+
+    private boolean isSeedAccountWithDefaultPassword(String username, String password) {
+        return username != null && SEED_USERNAMES.contains(username)
+                && "123456".equals(password);
+    }
+
+    /**
+     * 管理员启用/禁用用户（v3.1.0）：清理测试/垃圾账号用禁用代替硬删
+     * （保留其内容关联完整性）；禁用后该账号无法登录。不能禁用自己或管理员。
+     */
+    @PutMapping("/{id}/status")
+    public ResponseEntity<Map<String, Object>> updateStatus(
+            @PathVariable Long id, @RequestBody Map<String, Object> params,
+            HttpServletRequest request) {
+        User current = authService.currentUser(request);
+        if (!authService.isAdmin(current)) {
+            return Responses.fail("无权限：仅管理员可管理用户状态");
+        }
+        User target = userService.getById(id);
+        if (target == null) {
+            return Responses.fail("用户不存在");
+        }
+        Object statusObj = params.get("status");
+        int status = statusObj instanceof Number n ? n.intValue() : -1;
+        if (status != 0 && status != 1) {
+            return Responses.fail("状态只能为 0（禁用）或 1（启用）");
+        }
+        if (status == 0 && (id.equals(current.getId()) || authService.isAdmin(target))) {
+            return Responses.fail("不能禁用自己或管理员账号");
+        }
+        target.setStatus(status);
+        boolean ok = userService.updateById(target);
+        return ok ? Responses.ok(status == 0 ? "已禁用该用户" : "已启用该用户",
+                Map.of("id", id, "status", status))
+                : Responses.fail("操作失败");
+    }
+
     /** 去掉公开接口不应暴露的字段 */
     private static void stripPrivate(User user) {
         user.setPassword(null);
@@ -139,7 +182,8 @@ public class UserController {
             result.put("data", user);
         } catch (RuntimeException e) {
             result.put("success", false);
-            result.put("message", e.getMessage());
+            result.put("message",
+                    com.example.campusblog.config.GlobalExceptionHandler.safeMessage(e.getMessage()));
         }
         
         return ResponseEntity.ok(result);

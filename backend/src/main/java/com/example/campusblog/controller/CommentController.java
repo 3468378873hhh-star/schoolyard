@@ -240,6 +240,14 @@ public class CommentController {
                 return ResponseEntity.ok(result);
             }
         }
+        // 空评论拦截（v3.1.0）：纯空格/纯标签内容不入库（此前可发表空评论）
+        String plain = comment.getContent() == null ? ""
+                : HtmlSanitizer.stripTags(comment.getContent()).trim();
+        if (plain.isEmpty()) {
+            result.put("success", false);
+            result.put("message", "评论内容不能为空");
+            return ResponseEntity.ok(result);
+        }
         comment.setStatus(1);
         comment.setPinned(0);
         comment.setLikeCount(0);
@@ -256,7 +264,7 @@ public class CommentController {
             // 文章评论数 +1，并通知文章作者/被回复者（v2.0.0）
             articleService.incrementCommentCount(comment.getArticleId());
             // comment_count 会出现在热门文章缓存里，情感洞察亦随评论变化
-            localCache.invalidate(LocalCache.NS_ARTICLE_HOT, LocalCache.NS_SMART);
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT, LocalCache.NS_ARTICLE_LIST, LocalCache.NS_SMART);
             Article article = articleService.getById(comment.getArticleId());
             if (comment.getParentId() > 0) {
                 Comment parent = commentService.getById(comment.getParentId());
@@ -305,7 +313,7 @@ public class CommentController {
         }
         boolean success = commentService.removeById(id);
         if (success) {
-            localCache.invalidate(LocalCache.NS_ARTICLE_HOT);
+            localCache.invalidate(LocalCache.NS_ARTICLE_HOT, LocalCache.NS_ARTICLE_LIST);
         }
         result.put("success", success);
         result.put("message", success ? "删除成功" : "删除失败");
