@@ -102,7 +102,7 @@ public class SearchController {
             String key = "kw=" + (keyword == null ? "" : keyword.trim().toLowerCase())
                     + "&cat=" + categoryId + "&tag=" + tagId + "&sort=" + sort
                     + "&type=" + type + "&page=" + page + "&size=" + size;
-            Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_SEARCH, key, 45,
+            Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_SEARCH, key, 120,
                     new TypeReference<Map<String, Object>>() {
                     }, () -> doSearch(keyword, categoryId, tagId, sort, type, null, fp, fs));
             recordSearch(keyword, null);

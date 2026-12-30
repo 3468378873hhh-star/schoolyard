@@ -118,7 +118,7 @@ public class VideoController {
         if (cacheable) {
             String key = "sort=" + sort + "&cat=" + categoryId + "&short="
                     + Boolean.TRUE.equals(shortOnly) + "&page=" + page + "&size=" + size;
-            Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_VIDEO_HOT, key, 60,
+            Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_VIDEO_HOT, key, 120,
                     new TypeReference<Map<String, Object>>() {
                     }, () -> doList(categoryId, tag, keyword, shortOnly, sort, authorId, effectiveUserId, fp, fs));
             return ResponseEntity.ok(cached);

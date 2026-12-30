@@ -87,11 +87,11 @@ public class ArticleController {
             return ResponseEntity.ok(pageBody(
                     articleService.pageArticlesFull(categoryId, page, size)));
         }
-        // 公共列表缓存 30s（v3.1.0 性能）：无个性化字段，写操作整命名空间失效；
+        // 公共列表缓存 120s（v3.1.0 性能）：无个性化字段，写操作整命名空间失效；
         // 此前每次列表 6 次远程 DB 往返（分页+计数+标签+收藏+字数+作者）约 2.5s
         final long p = page, s = size;
         Map<String, Object> cached = localCache.getOrLoad(LocalCache.NS_ARTICLE_LIST,
-                "cat=" + categoryId + "&page=" + p + "&size=" + s, 30,
+                "cat=" + categoryId + "&page=" + p + "&size=" + s, 120,
                 new TypeReference<Map<String, Object>>() {
                 }, () -> pageBody(articleService.pageArticles(categoryId, p, s)));
         return ResponseEntity.ok(cached);
