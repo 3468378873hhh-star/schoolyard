@@ -10,6 +10,7 @@
 
 | 版本 | 日期 (Asia/Shanghai) | Commit | 主要变更 | 源码包 |
 |---|---|---|---|---|
+| v3.0.7 | 2026-12-31 | [3fd42fc](https://github.com/3468378873hhh-star/schoolyard/commit/3fd42fceae622c4df62ef708b596208b339bba91) | 视频拖拽上传本地文件发布（双模式/拖拽高亮/预览/进度/移除重传；后端上传接口魔数校验+流式落盘+不限大小2GB技术上限+单独限流；/uploads同源播放） | campus-blog-v3.0.7.zip |
 | v3.0.6 | 2026-12-30 | [ee2fe68](https://github.com/3468378873hhh-star/schoolyard/commit/ee2fe6848cc6b4dcdf0bf8109e921d4e8e508e22) | 修复后端部署失败根因：DeepSeekTextPolishProvider双构造器未标@Autowired致Spring启动崩溃回滚，主构造器加@Autowired | campus-blog-v3.0.6.zip |
 | v3.0.5 | 2026-12-30 | [0daebbe](https://github.com/3468378873hhh-star/schoolyard/commit/0daebbe0dced179161448123d69f9fdf732d5772) | 后端部署修复第二轮（JVM内存重配上限和448m、构建走镜像重试3次不回退Central、关全量SQL日志、SQL初始化可环境变量关） | campus-blog-v3.0.5.zip |
 | v3.0.4 | 2026-12-29 | [1e1476c](https://github.com/3468378873hhh-star/schoolyard/commit/1e1476c5dcbf5000641052d6d18fdd8cbc29f371) | 后端部署修复（/api/health 不查DB健康检查+render.yaml healthCheckPath、JVM内存下调留余量） | campus-blog-v3.0.4.zip |
