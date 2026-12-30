@@ -10,6 +10,7 @@
 
 | 版本 | 日期 (Asia/Shanghai) | Commit | 主要变更 | 源码包 |
 |---|---|---|---|---|
+| v3.1.0 | 2026-12-31 | [e0730d2](https://github.com/3468378873hhh-star/schoolyard/commit/e0730d260ad11cec76c4e00fa18d762c1150ee6a) | 上线前排查修复（XFF伪造限流修复/异常脱敏/CORS收紧+安全头/后台路由守卫/视频删除接口/管理员禁用用户/默认密码改密弹窗/文章列表缓存+查询合并提速/空评论拦截/分页上限/分类筛选取数/搜索无关过滤） | campus-blog-v3.1.0.zip |
 | v3.0.7 | 2026-12-31 | [3fd42fc](https://github.com/3468378873hhh-star/schoolyard/commit/3fd42fceae622c4df62ef708b596208b339bba91) | 视频拖拽上传本地文件发布（双模式/拖拽高亮/预览/进度/移除重传；后端上传接口魔数校验+流式落盘+不限大小2GB技术上限+单独限流；/uploads同源播放） | campus-blog-v3.0.7.zip |
 | v3.0.6 | 2026-12-30 | [ee2fe68](https://github.com/3468378873hhh-star/schoolyard/commit/ee2fe6848cc6b4dcdf0bf8109e921d4e8e508e22) | 修复后端部署失败根因：DeepSeekTextPolishProvider双构造器未标@Autowired致Spring启动崩溃回滚，主构造器加@Autowired | campus-blog-v3.0.6.zip |
 | v3.0.5 | 2026-12-30 | [0daebbe](https://github.com/3468378873hhh-star/schoolyard/commit/0daebbe0dced179161448123d69f9fdf732d5772) | 后端部署修复第二轮（JVM内存重配上限和448m、构建走镜像重试3次不回退Central、关全量SQL日志、SQL初始化可环境变量关） | campus-blog-v3.0.5.zip |
