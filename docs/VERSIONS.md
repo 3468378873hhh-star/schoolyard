@@ -10,6 +10,7 @@
 
 | 版本 | 日期 (Asia/Shanghai) | Commit | 主要变更 | 源码包 |
 |---|---|---|---|---|
+| v3.0.5 | 2026-12-30 | [0daebbe](https://github.com/3468378873hhh-star/schoolyard/commit/0daebbe0dced179161448123d69f9fdf732d5772) | 后端部署修复第二轮（JVM内存重配上限和448m、构建走镜像重试3次不回退Central、关全量SQL日志、SQL初始化可环境变量关） | campus-blog-v3.0.5.zip |
 | v3.0.4 | 2026-12-29 | [1e1476c](https://github.com/3468378873hhh-star/schoolyard/commit/1e1476c5dcbf5000641052d6d18fdd8cbc29f371) | 后端部署修复（/api/health 不查DB健康检查+render.yaml healthCheckPath、JVM内存下调留余量） | campus-blog-v3.0.4.zip |
 | v3.0.3 | 2026-12-29 | [c27f28b](https://github.com/3468378873hhh-star/schoolyard/commit/c27f28ba2546966bbb8164661e51eee3c76ad4a0) | 文章去卡通化：41篇种子文章封面换Pexels真实照片自托管（标题映射前端兜底+种子幂等迁移、删除场景SVG、横幅/视频兜底同步真实照片）；三篇模板文改写+新增三篇有趣选题 | campus-blog-v3.0.3.zip |
 | v3.0.2 | 2026-12-29 | 随 v3.0.3 一并推送 | 视频去卡通化：下线动画/外链种子视频（幂等删除+前端过滤），新增8条YouTube CC BY真实拍摄视频下载自托管（有声、真实帧封面） | campus-blog-v3.0.2.zip |
