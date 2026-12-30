@@ -46,7 +46,10 @@ public class VideoService {
     private static final Pattern YOUTUBE_WATCH = Pattern.compile("youtube\\.com/watch\\?[^#]*v=([0-9A-Za-z_-]{6,})");
     private static final Pattern YOUTUBE_SHORT = Pattern.compile("youtu\\.be/([0-9A-Za-z_-]{6,})");
     private static final Pattern YOUTUBE_SHORTS = Pattern.compile("youtube\\.com/shorts/([0-9A-Za-z_-]{6,})");
-    private static final Pattern DIRECT_FILE = Pattern.compile("(?i)\\.(mp4|webm)(\\?.*)?$");
+    private static final Pattern DIRECT_FILE = Pattern.compile("(?i)\\.(mp4|webm|mov)(\\?.*)?$");
+    // v3.0.7 本地上传视频：本站 /uploads/<uuid>.(mp4|webm|mov) 同源直连播放
+    private static final Pattern LOCAL_UPLOAD = Pattern.compile(
+            "(?i)^/uploads/[0-9a-f-]{36}\\.(mp4|webm|mov)$");
 
     /**
      * 解析用户提交的视频链接，生成嵌入播放地址。
@@ -61,8 +64,12 @@ public class VideoService {
         if (u.length() > 700) {
             throw new IllegalArgumentException("视频链接过长（上限 700 字符）");
         }
+        Matcher local = LOCAL_UPLOAD.matcher(u);
+        if (local.matches()) {
+            return new ParsedUrl(u, "webm".equalsIgnoreCase(local.group(1)) ? "webm" : "mp4");
+        }
         if (!u.startsWith("http://") && !u.startsWith("https://")) {
-            throw new IllegalArgumentException("视频链接必须是 http(s) 开头的完整链接");
+            throw new IllegalArgumentException("视频链接必须是 http(s) 开头的完整链接，或先上传本地视频");
         }
         if (u.contains("b23.tv")) {
             throw new IllegalArgumentException("暂不支持 b23.tv 短链，请打开视频后复制 bilibili.com 的完整链接再发布");
@@ -86,7 +93,7 @@ public class VideoService {
         if (DIRECT_FILE.matcher(u).find()) {
             return new ParsedUrl(u, "mp4");
         }
-        throw new IllegalArgumentException("暂不支持该视频链接，请使用 B站完整链接、YouTube 链接或 mp4/webm 直链");
+        throw new IllegalArgumentException("暂不支持该视频链接，请使用 B站完整链接、YouTube 链接或 mp4/webm/mov 直链");
     }
 
     /** 批量填充作者、标签；userId 非空时填充 liked/favorited */

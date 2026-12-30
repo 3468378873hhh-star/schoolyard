@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -91,6 +92,79 @@ public class StorageService {
         Files.createDirectories(uploadPath);
         Files.write(uploadPath.resolve(filename), bytes);
         return "/uploads/" + filename;
+    }
+
+    /**
+     * 流式保存大文件（v3.0.7 视频上传）：local 直接流式落盘不进堆；
+     * s3 用 UNSIGNED-PAYLOAD 签名流式 PUT，不预读全量字节算哈希。
+     */
+    public String storeStream(InputStream in, long size, String filename, String contentType)
+            throws IOException {
+        if (!isS3()) {
+            Path uploadPath = Paths.get("./uploads/");
+            Files.createDirectories(uploadPath);
+            Files.copy(in, uploadPath.resolve(filename),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return "/uploads/" + filename;
+        }
+        StringBuilder missing = new StringBuilder();
+        if (endpoint.isBlank()) missing.append(" APP_S3_ENDPOINT");
+        if (bucket.isBlank()) missing.append(" APP_S3_BUCKET");
+        if (accessKey.isBlank()) missing.append(" APP_S3_ACCESS_KEY");
+        if (secretKey.isBlank()) missing.append(" APP_S3_SECRET_KEY");
+        if (missing.length() > 0) {
+            throw new IllegalStateException(
+                    "对象存储已开启（APP_STORAGE_TYPE=s3）但配置不全，缺少环境变量:" + missing
+                            + "。请补齐后重启服务，或将 APP_STORAGE_TYPE 改回 local。");
+        }
+        String key = "uploads/" + filename;
+        URI uri = URI.create(endpoint + "/" + bucket + "/" + key);
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        String amzDate = now.format(DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'"));
+        String dateStamp = now.format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        Map<String, String> headers = new TreeMap<>();
+        headers.put("content-length", String.valueOf(size));
+        headers.put("content-type", contentType);
+        headers.put("host", uri.getHost() + (uri.getPort() > 0 ? ":" + uri.getPort() : ""));
+        headers.put("x-amz-content-sha256", "UNSIGNED-PAYLOAD");
+        headers.put("x-amz-date", amzDate);
+        StringBuilder canonicalHeaders = new StringBuilder();
+        headers.forEach((k, v) -> canonicalHeaders.append(k).append(':').append(v.trim()).append('\n'));
+        String signedHeaders = String.join(";", headers.keySet());
+        String canonicalRequest = "PUT\n" + uri.getRawPath() + "\n\n"
+                + canonicalHeaders + "\n" + signedHeaders + "\nUNSIGNED-PAYLOAD";
+        String scope = dateStamp + "/" + region + "/s3/aws4_request";
+        String stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n"
+                + sha256Hex(canonicalRequest.getBytes(StandardCharsets.UTF_8));
+        byte[] signingKey = hmac(hmac(hmac(hmac(
+                ("AWS4" + secretKey).getBytes(StandardCharsets.UTF_8), dateStamp),
+                region), "s3"), "aws4_request");
+        String signature = HexFormat.of().formatHex(hmac(signingKey, stringToSign));
+        String authorization = "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + scope
+                + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofHours(2))
+                .header("Content-Type", contentType)
+                .header("Content-Length", String.valueOf(size))
+                .header("x-amz-content-sha256", "UNSIGNED-PAYLOAD")
+                .header("x-amz-date", amzDate)
+                .header("Authorization", authorization)
+                .PUT(HttpRequest.BodyPublishers.ofInputStream(() -> in))
+                .build();
+        try {
+            HttpResponse<String> response = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(10)).build()
+                    .send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IOException("对象存储上传失败（HTTP " + response.statusCode()
+                        + "），请检查 APP_S3_* 配置与桶权限");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("对象存储上传被中断，请重试");
+        }
+        String base = publicBaseUrl.isBlank() ? endpoint + "/" + bucket : publicBaseUrl;
+        return base + "/" + key;
     }
 
     private String storeS3(byte[] bytes, String filename, String contentType) throws IOException {

@@ -1,7 +1,7 @@
 <template>
   <div class="publish-page">
     <h1 class="page-title">🎬 发布视频</h1>
-    <p class="page-subtitle">粘贴 B站 / YouTube 链接或 MP4 直链，即可分享到校园视频</p>
+    <p class="page-subtitle">拖拽上传本地视频，或粘贴 B站 / YouTube 链接分享到校园视频</p>
 
     <form class="publish-card md-card" @submit.prevent="handleSubmit">
       <div class="form-item">
@@ -10,16 +10,58 @@
       </div>
 
       <div class="form-item">
-        <label class="form-label">视频链接 <span class="required">*</span></label>
-        <input
-          v-model="form.url"
-          class="form-input"
-          type="url"
-          placeholder="例如 https://www.bilibili.com/video/BV... 或 https://.../video.mp4"
-        />
-        <p v-if="sourceInfo.label" class="source-tip" :class="{ ok: sourceInfo.type !== 'unknown', bad: sourceInfo.type === 'unknown' }">
-          {{ sourceInfo.type === 'unknown' ? '⚠️' : '✅' }} {{ sourceInfo.label }}
-        </p>
+        <label class="form-label">视频来源 <span class="required">*</span></label>
+        <div class="mode-tabs" role="tablist">
+          <button type="button" class="mode-tab" :class="{ active: mode === 'upload' }" @click="mode = 'upload'">⬆️ 上传本地视频</button>
+          <button type="button" class="mode-tab" :class="{ active: mode === 'link' }" @click="mode = 'link'">🔗 粘贴链接</button>
+        </div>
+
+        <div v-if="mode === 'upload'">
+          <div
+            class="drop-zone"
+            :class="{ dragging, done: uploadState === 'done' }"
+            @click="pickFile"
+            @dragover.prevent="dragging = true"
+            @dragleave.prevent="dragging = false"
+            @drop.prevent="onDrop"
+          >
+            <input ref="fileInput" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" hidden @change="onPick" />
+            <template v-if="!selectedFile">
+              <div class="drop-icon">🎬</div>
+              <p class="drop-title">把视频拖到这里，或点击选择文件</p>
+              <p class="drop-desc">支持 MP4 / WebM / MOV，不限文件大小；大文件上传需要更久，请保持页面打开</p>
+            </template>
+            <template v-else>
+              <video v-if="previewUrl" :src="previewUrl" class="preview-video" controls preload="metadata" @click.stop @loadedmetadata="onPreviewMeta"></video>
+              <p class="file-name">{{ selectedFile.name }} · {{ formatSize(selectedFile.size) }}</p>
+              <div v-if="uploadState === 'uploading'" class="progress-track">
+                <div class="progress-bar" :style="{ width: uploadPercent + '%' }"></div>
+              </div>
+              <p class="upload-status">
+                <template v-if="uploadState === 'uploading'">上传中 {{ uploadPercent }}%{{ selectedFile.size > 200 * 1024 * 1024 ? '，大文件请耐心等待，不要关闭页面' : '' }}</template>
+                <template v-else-if="uploadState === 'done'">✅ 上传完成，可以发布了</template>
+                <template v-else-if="uploadState === 'error'">❌ {{ uploadError }}</template>
+              </p>
+            </template>
+          </div>
+          <div v-if="selectedFile" class="upload-actions">
+            <button v-if="uploadState === 'error'" type="button" class="btn-tonal" @click="startUpload">重新上传</button>
+            <button type="button" class="btn-tonal" :disabled="uploadState === 'uploading'" @click="removeFile">移除视频</button>
+          </div>
+          <p class="storage-tip">提示：本站为免费云部署，上传的视频存在临时磁盘，服务重启后可能丢失；重要视频建议同时保留本地原件。</p>
+        </div>
+
+        <div v-else>
+          <input
+            v-model="linkUrl"
+            class="form-input"
+            type="url"
+            placeholder="例如 https://www.bilibili.com/video/BV... 或 https://.../video.mp4"
+          />
+          <p v-if="sourceInfo.label" class="source-tip" :class="{ ok: sourceInfo.type !== 'unknown', bad: sourceInfo.type === 'unknown' }">
+            {{ sourceInfo.type === 'unknown' ? '⚠️' : '✅' }} {{ sourceInfo.label }}
+          </p>
+        </div>
       </div>
 
       <div class="form-item">
@@ -88,11 +130,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 // ElMessage/ElMessageBox 由 unplugin-auto-import + ElementPlusResolver 按需注入（v2.6.0）
 import { getCategories } from '../api/category'
-import { publishVideo } from '../api/social'
+import { publishVideo, uploadVideoFile } from '../api/social'
 import TextPolishPanel from '../components/TextPolishPanel.vue'
 import { getCurrentUser, detectVideoSource } from '../utils'
 
@@ -111,7 +153,93 @@ const form = reactive({
   isShort: false
 })
 
-const sourceInfo = computed(() => detectVideoSource(form.url))
+const mode = ref('upload')
+const linkUrl = ref('')
+const sourceInfo = computed(() => detectVideoSource(linkUrl.value))
+
+// ---- 本地视频拖拽上传（v3.0.7）----
+const fileInput = ref(null)
+const dragging = ref(false)
+const selectedFile = ref(null)
+const previewUrl = ref('')
+const uploadState = ref('idle') // idle | uploading | done | error
+const uploadPercent = ref(0)
+const uploadError = ref('')
+const MAX_TECH_SIZE = 2 * 1024 * 1024 * 1024 // 2GB 技术上限，不设人为上限
+
+const formatSize = (bytes) => {
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB'
+  if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB'
+  return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB'
+}
+const pickFile = () => {
+  if (uploadState.value !== 'uploading') fileInput.value?.click()
+}
+const onPick = (e) => {
+  const f = e.target.files?.[0]
+  e.target.value = ''
+  if (f) acceptFile(f)
+}
+const onDrop = (e) => {
+  dragging.value = false
+  const f = e.dataTransfer?.files?.[0]
+  if (f) acceptFile(f)
+}
+const acceptFile = (file) => {
+  const ok = /\.(mp4|webm|mov)$/i.test(file.name)
+  if (!ok) {
+    ElMessage.error('只支持 MP4 / WebM / MOV 格式的视频')
+    return
+  }
+  if (file.size > MAX_TECH_SIZE) {
+    ElMessage.error('文件超过 2GB 技术上限，无法上传')
+    return
+  }
+  removePreview()
+  selectedFile.value = file
+  previewUrl.value = URL.createObjectURL(file)
+  if (!form.title.trim()) {
+    form.title = file.name.replace(/\.[^.]+$/, '').slice(0, 100)
+  }
+  startUpload()
+}
+const startUpload = async () => {
+  if (!selectedFile.value) return
+  uploadState.value = 'uploading'
+  uploadPercent.value = 0
+  uploadError.value = ''
+  try {
+    const res = await uploadVideoFile(selectedFile.value, (p) => { uploadPercent.value = p })
+    if (res.success && res.data) {
+      form.url = res.data
+      uploadState.value = 'done'
+      ElMessage.success('视频上传完成')
+    } else {
+      uploadState.value = 'error'
+      uploadError.value = res.message || '上传失败，请重试'
+    }
+  } catch (err) {
+    uploadState.value = 'error'
+    uploadError.value = err?.response?.data?.message || '上传失败，请检查网络后重试'
+  }
+}
+const removePreview = () => {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value = ''
+}
+const removeFile = () => {
+  removePreview()
+  selectedFile.value = null
+  form.url = ''
+  uploadState.value = 'idle'
+  uploadPercent.value = 0
+  uploadError.value = ''
+}
+const onPreviewMeta = (e) => {
+  const d = e.target.duration
+  if (Number.isFinite(d) && d > 0 && !form.duration) form.duration = Math.round(d)
+}
+onBeforeUnmount(removePreview)
 const polishOpen = ref(false)
 const polishBackup = ref(null)
 
@@ -165,13 +293,25 @@ const handleSubmit = async () => {
     errorMessage.value = '请填写视频标题'
     return
   }
-  if (!form.url.trim()) {
-    errorMessage.value = '请填写视频链接'
-    return
-  }
-  if (sourceInfo.value.type === 'unknown') {
-    errorMessage.value = '无法识别该链接，请粘贴 B站 / YouTube 链接或 MP4 直链'
-    return
+  if (mode.value === 'upload') {
+    if (uploadState.value === 'uploading') {
+      errorMessage.value = '视频还在上传中，请等上传完成再发布'
+      return
+    }
+    if (!form.url) {
+      errorMessage.value = '请先拖拽或选择本地视频并等待上传完成'
+      return
+    }
+  } else {
+    if (!linkUrl.value.trim()) {
+      errorMessage.value = '请填写视频链接'
+      return
+    }
+    if (sourceInfo.value.type === 'unknown') {
+      errorMessage.value = '无法识别该链接，请粘贴 B站 / YouTube 链接或视频直链'
+      return
+    }
+    form.url = linkUrl.value.trim()
   }
 
   const tags = tagsText.value
@@ -318,5 +458,33 @@ html.dark .source-tip.ok {
 }
 
 /* v3.0.0 */ input, textarea, select { border-color: var(--v3-line); }
+
+/* v3.0.7 拖拽上传 */
+.mode-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.mode-tab {
+  flex: 1; min-height: 44px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--v3-line, var(--md-outline-variant));
+  background: var(--md-surface-container-lowest); color: var(--md-on-surface);
+  font-size: 15px; font-weight: 600; font-family: inherit; transition: all .2s;
+}
+.mode-tab.active { background: #c6f24e; color: #111110; border-color: #c6f24e; }
+.drop-zone {
+  border: 2px dashed var(--v3-line, var(--md-outline-variant)); border-radius: 20px;
+  padding: 34px 20px; text-align: center; cursor: pointer; transition: all .2s;
+  background: var(--md-surface-container-lowest);
+}
+.drop-zone:hover, .drop-zone.dragging { border-color: #a8d63a; background: rgba(198,242,78,.12); }
+.drop-zone.done { border-style: solid; border-color: #a8d63a; }
+.drop-icon { font-size: 40px; margin-bottom: 10px; }
+.drop-title { font-size: 16px; font-weight: 700; color: var(--md-on-surface); margin-bottom: 6px; }
+.drop-desc { font-size: 13px; color: var(--md-on-surface-variant); line-height: 1.6; }
+.preview-video { width: 100%; max-height: 360px; border-radius: 14px; background: #000; margin-bottom: 12px; }
+.file-name { font-size: 14px; font-weight: 600; color: var(--md-on-surface); word-break: break-all; }
+.progress-track { height: 10px; border-radius: 999px; background: var(--md-surface-container); margin: 14px 0 8px; overflow: hidden; }
+.progress-bar { height: 100%; border-radius: 999px; background: #c6f24e; transition: width .3s; }
+.upload-status { font-size: 13px; color: var(--md-on-surface-variant); margin-top: 8px; }
+.upload-actions { display: flex; gap: 10px; margin-top: 12px; }
+.storage-tip { font-size: 12px; color: var(--md-on-surface-variant); margin-top: 10px; line-height: 1.6; }
+@media (max-width: 640px) { .drop-zone { padding: 24px 14px; } }
 
 </style>

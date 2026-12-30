@@ -327,8 +327,10 @@ export function detectVideoSource(url?: string | null): { type: VideoSourceType;
     return { type: 'bilibili', label: '已识别：哔哩哔哩（B站）视频' }
   if (/youtube\.com|youtu\.be/i.test(value))
     return { type: 'youtube', label: '已识别：YouTube 视频' }
-  if (/\.mp4(\?|#|$)/i.test(value)) return { type: 'mp4', label: '已识别：MP4 直链视频' }
-  return { type: 'unknown', label: '无法识别该链接，请粘贴 B站 / YouTube 链接或 MP4 直链' }
+  if (/^\/uploads\/[0-9a-f-]{36}\.(mp4|webm|mov)$/i.test(value))
+    return { type: 'mp4', label: '已上传：本地视频文件' }
+  if (/\.(mp4|webm|mov)(\?|#|$)/i.test(value)) return { type: 'mp4', label: '已识别：视频直链' }
+  return { type: 'unknown', label: '无法识别该链接，请粘贴 B站 / YouTube 链接或视频直链' }
 }
 
 /** 评论树节点：原评论字段 + children 子回复 */

@@ -60,6 +60,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final int writePerMinute;
     private final int readPerMinute;
     private final int streamPerMinute;
+    private final int videoUploadPerMinute;
 
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
     private final AtomicLong requestCounter = new AtomicLong();
@@ -69,12 +70,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
             @Value("${app.rate-limit.login-per-minute:10}") int loginPerMinute,
             @Value("${app.rate-limit.write-per-minute:30}") int writePerMinute,
             @Value("${app.rate-limit.read-per-minute:300}") int readPerMinute,
-            @Value("${app.rate-limit.stream-per-minute:600}") int streamPerMinute) {
+            @Value("${app.rate-limit.stream-per-minute:600}") int streamPerMinute,
+            @Value("${app.rate-limit.video-upload-per-minute:6}") int videoUploadPerMinute) {
         this.enabled = enabled;
         this.loginPerMinute = Math.max(1, loginPerMinute);
         this.writePerMinute = Math.max(1, writePerMinute);
         this.readPerMinute = Math.max(1, readPerMinute);
         this.streamPerMinute = Math.max(1, streamPerMinute);
+        this.videoUploadPerMinute = Math.max(1, videoUploadPerMinute);
     }
 
     /** 令牌桶：tokens 当前令牌数，lastRefillMillis 上次补充/访问时间 */
@@ -100,6 +103,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             case "login" -> loginPerMinute;
             case "write" -> writePerMinute;
             case "stream" -> streamPerMinute;
+            case "video-upload" -> videoUploadPerMinute;
             default -> readPerMinute;
         };
         long retryAfterSeconds = tryAcquire(clientIp(request) + "|" + group, limitPerMinute);
@@ -128,6 +132,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private String groupOf(HttpServletRequest request) {
         String method = request.getMethod();
         String path = request.getRequestURI();
+        if ("POST".equalsIgnoreCase(method) && "/api/file/upload/video".equals(path)) {
+            return "video-upload";
+        }
         if ("POST".equalsIgnoreCase(method)
                 && ("/api/user/login".equals(path) || path.startsWith("/api/user/reset-password"))) {
             return "login";

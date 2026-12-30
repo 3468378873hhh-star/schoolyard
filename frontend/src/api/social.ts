@@ -29,6 +29,24 @@ export const getRelatedVideos = (id: Id, limit = 6) =>
 
 export const publishVideo = (data: Payload) => request.post('/video', data)
 
+// v3.0.7 本地视频上传：拖拽/点击选择，进度回调，不设文件大小上限、上传不设超时
+export const uploadVideoFile = (
+  file: File,
+  onUploadProgress?: (percent: number) => void
+) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request.post('/file/upload/video', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 0,
+    onUploadProgress: (event) => {
+      if (onUploadProgress && event.total) {
+        onUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)))
+      }
+    }
+  })
+}
+
 export const likeVideo = (id: Id, userId: Id) => request.post(`/video/${id}/like`, { userId })
 
 export const favoriteVideo = (id: Id, userId: Id) =>

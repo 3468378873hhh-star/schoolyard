@@ -1,5 +1,12 @@
 # 变更记录
 
+## v3.0.7（2026-12-31）
+
+- 视频发布支持拖拽/点击上传本地视频（MP4/WebM/MOV）：发布页双模式（上传本地视频 / 粘贴链接），拖拽高亮、预览、进度条、移除/重传，移动端可点击选择；上传完成自动填地址，标题默认取文件名、时长自动读取。
+- 后端新增 POST /api/file/upload/video：登录校验、扩展名+魔数双校验、走 StorageService 抽象（local 返回 /uploads/ 地址、S3 返回对象存储 URL），单并发保护；不设人为文件大小上限，2GB 技术上限，流式落盘不进堆；视频上传单独限流 6 次/分钟/IP。
+- 本站 /uploads/ 上传视频同源直连播放；链接发布同步支持 mov 直链。
+- 限制说明：Render 免费档 local 为临时磁盘，服务重启/重新部署后上传文件会丢失，长期保存需接对象存储（APP_S3_*）。
+
 ## v3.0.6（2026-12-30）
 
 - 修复后端部署失败根因：DeepSeekTextPolishProvider 有两个构造器但未标注 @Autowired，Spring 回退查找无参构造器失败（BeanCreationException: No default constructor found），自 v2.9.1 起新后端启动即崩溃、部署回滚。主构造器加 @Autowired；审计其余 Bean 无同类问题。

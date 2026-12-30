@@ -76,7 +76,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, Object>> handleMaxUploadSizeExceededException(
             MaxUploadSizeExceededException e) {
-        return body(HttpStatus.BAD_REQUEST, "上传文件大小超过限制");
+        return body(HttpStatus.BAD_REQUEST, "上传文件大小超过限制（视频技术上限2GB）");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

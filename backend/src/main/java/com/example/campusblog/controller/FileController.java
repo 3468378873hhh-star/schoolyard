@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 
 /**
  * 文件上传（头像/文章封面与图片）。
@@ -38,6 +39,9 @@ public class FileController {
 
     private static final int MAX_DIMENSION = 8000;
     private static final long MAX_PIXELS = 40_000_000L;
+    // v3.0.7 本地视频上传：不设人为大小上限，2GB 为技术上限（multipart 同步）；流式落盘不进堆
+    private static final long MAX_VIDEO_SIZE = 2L * 1024 * 1024 * 1024;
+    private static final Semaphore VIDEO_UPLOAD_PERMIT = new Semaphore(1);
 
     private final AuthService authService;
     private final StorageService storageService;
@@ -61,6 +65,107 @@ public class FileController {
         return upload(file, request, 10L * 1024 * 1024, "文件大小不能超过10MB",
                 Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp"),
                 "只支持jpg、jpeg、png、gif、webp格式的图片");
+    }
+
+    /**
+     * 本地视频上传（v3.0.7）：登录 + 扩展名与魔数双校验（mp4/webm/mov）+ 2GB 技术上限（不设人为上限），流式落盘，
+     * 走 StorageService 抽象（local 返回 /uploads/xxx，s3 返回对象存储 URL）。
+     * 注意 Render 免费档 local 磁盘临时，重启/重新部署后文件丢失（storage 字段如实标识）。
+     */
+    @PostMapping("/upload/video")
+    public ResponseEntity<Map<String, Object>> uploadVideo(
+            @RequestParam("file") MultipartFile file, HttpServletRequest request) {
+        Map<String, Object> result = new HashMap<>();
+        if (authService.currentUser(request) == null) {
+            result.put("success", false);
+            result.put("message", "请先登录后再上传");
+            return ResponseEntity.ok(result);
+        }
+        if (file.isEmpty()) {
+            result.put("success", false);
+            result.put("message", "请选择要上传的视频文件");
+            return ResponseEntity.ok(result);
+        }
+        if (file.getSize() > MAX_VIDEO_SIZE) {
+            result.put("success", false);
+            result.put("message", "视频文件超过2GB技术上限，无法上传");
+            return ResponseEntity.ok(result);
+        }
+        String originalFilename = file.getOriginalFilename();
+        String extension = originalFilename == null ? ""
+                : originalFilename.substring(
+                        Math.max(0, originalFilename.lastIndexOf(".")))
+                        .toLowerCase(Locale.ROOT);
+        if (!Set.of(".mp4", ".webm", ".mov").contains(extension)) {
+            result.put("success", false);
+            result.put("message", "只支持 mp4、webm、mov 格式的视频");
+            return ResponseEntity.ok(result);
+        }
+        if (!VIDEO_UPLOAD_PERMIT.tryAcquire()) {
+            result.put("success", false);
+            result.put("message", "已有视频正在上传处理中，请稍后再试");
+            return ResponseEntity.ok(result);
+        }
+        try {
+            byte[] head;
+            try (java.io.InputStream in = file.getInputStream()) {
+                head = in.readNBytes(16);
+            }
+            if (!hasVideoMagic(head, extension)) {
+                result.put("success", false);
+                result.put("message", "文件内容不是有效的 " + extension.substring(1) + " 视频，请换一个文件");
+                return ResponseEntity.ok(result);
+            }
+            String newFilename = UUID.randomUUID() + extension;
+            String url;
+            try (java.io.InputStream in = file.getInputStream()) {
+                url = storageService.storeStream(in, file.getSize(), newFilename,
+                        videoContentType(extension));
+            }
+            result.put("success", true);
+            result.put("data", url);
+            result.put("storage", storageService.type());
+            result.put("size", file.getSize());
+        } catch (IllegalStateException e) {
+            result.put("success", false);
+            result.put("message", e.getMessage());
+        } catch (IOException e) {
+            result.put("success", false);
+            result.put("message", e.getMessage() == null ? "视频上传失败，请重试" : e.getMessage());
+        } finally {
+            VIDEO_UPLOAD_PERMIT.release();
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    private String videoContentType(String extension) {
+        return switch (extension) {
+            case ".mp4" -> "video/mp4";
+            case ".webm" -> "video/webm";
+            case ".mov" -> "video/quicktime";
+            default -> "application/octet-stream";
+        };
+    }
+
+    /**
+     * 视频魔数校验：mp4/mov 为 ISO BMFF，字节 4-7 为 ftyp、8-11 为品牌
+     * （mov 品牌 qt 开头，mp4 为 isom/iso2/avc1/mp41/mp42 等，不接受 qt 冒充 mp4）；
+     * webm 为 EBML 头 1A 45 DF A3。
+     */
+    static boolean hasVideoMagic(byte[] head, String extension) {
+        if (head.length < 12) {
+            return false;
+        }
+        return switch (extension) {
+            case ".webm" -> (head[0] & 0xFF) == 0x1A && (head[1] & 0xFF) == 0x45
+                    && (head[2] & 0xFF) == 0xDF && (head[3] & 0xFF) == 0xA3;
+            case ".mp4", ".mov" -> {
+                boolean ftyp = head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p';
+                boolean qtBrand = head[8] == 'q' && head[9] == 't';
+                yield ftyp && (".mov".equals(extension) ? qtBrand : !qtBrand);
+            }
+            default -> false;
+        };
     }
 
     private ResponseEntity<Map<String, Object>> upload(MultipartFile file,
