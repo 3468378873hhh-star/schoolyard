@@ -1,5 +1,9 @@
 # 变更记录
 
+## v3.0.6（2026-12-30）
+
+- 修复后端部署失败根因：DeepSeekTextPolishProvider 有两个构造器但未标注 @Autowired，Spring 回退查找无参构造器失败（BeanCreationException: No default constructor found），自 v2.9.1 起新后端启动即崩溃、部署回滚。主构造器加 @Autowired；审计其余 Bean 无同类问题。
+
 ## v3.0.5（2026-12-30）
 
 后端部署修复第二轮：JVM 内存重配（堆256m+元空间144m+代码缓存32m+直接内存16m=448m，上限和低于 Render 免费档 512MB 并留余量，Xms64m 降启动峰值）；Docker 构建依赖拉取与 package 均走 Google 镜像重试 3 次，不再回退直连 Maven Central（429 限流嫌疑）；关 MyBatis 全量 SQL 日志；SQL 初始化模式可通过环境变量 APP_SQL_INIT_MODE 临时关闭做诊断。

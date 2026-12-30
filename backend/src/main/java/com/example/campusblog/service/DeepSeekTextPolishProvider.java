@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,9 @@ public class DeepSeekTextPolishProvider implements TextPolishProvider {
     private final String model;
     private final String baseUrl;
 
+    // 多构造器时 Spring 无法自动选注入构造器（v3.0.6 修复：此前无 @Autowired，
+    // Spring 回退找无参构造器失败，启动崩溃致后端多版部署未转正）
+    @Autowired
     public DeepSeekTextPolishProvider(LocalTextPolishService localFallback,
                                       ObjectMapper objectMapper,
                                       @Value("${DEEPSEEK_API_KEY:}") String apiKey,
